@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.vscode-test/
+
+# Build output
+dist/
+out/
+target/
+
+# Tauri
+orchestrator-app/src-tauri/target/
+
+# IDE
+.vscode/
+*.vsix
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+
+# Environment
+.env
+.env.local
+

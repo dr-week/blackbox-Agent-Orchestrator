@@ -1,0 +1,14 @@
+{
+  "name": "agent-orchestrator",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Agentic Orchestrator - VS Code Bridge + Tauri Desktop App",
+  "scripts": {
+    "dev:bridge": "cd vscode-bridge && npm run compile",
+    "dev:app": "cd orchestrator-app && npm run tauri dev",
+    "build:bridge": "cd vscode-bridge && npm run compile",
+    "build:app": "cd orchestrator-app && npm run tauri build",
+    "install:all": "cd vscode-bridge && npm install && cd ../orchestrator-app && npm install"
+  }
+}
+
