@@ -3,6 +3,8 @@ use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 
+use crate::db;
+
 /// Thread-safe shared state holding the Stitch / Gemini API key.
 /// The key is set once by the frontend via `set_stitch_key` and
 /// consumed by `dispatch_plan_to_blackbox` — never exposed to the
@@ -12,14 +14,27 @@ pub struct StitchState {
     pub stitch_api_key: Arc<Mutex<Option<String>>>,
 }
 
-/// Store the API key in Rust-managed memory (not in the frontend).
+/// Store the API key in Rust-managed memory (not in the frontend)
+/// and persist to SQLite for loading on subsequent launches.
 #[tauri::command]
 pub async fn set_stitch_key(
     key: String,
-    state: tauri::State<'_, StitchState>,
+    stitch_state: tauri::State<'_, StitchState>,
+    db_state: tauri::State<'_, crate::DbState>,
 ) -> Result<(), String> {
-    let mut api_key = state.stitch_api_key.lock().await;
-    *api_key = Some(key);
+    // Store in memory
+    let mut api_key = stitch_state.stitch_api_key.lock().await;
+    *api_key = Some(key.clone());
+
+    // Persist to SQLite
+    if let Ok(conn) = db_state.conn.lock() {
+        if let Err(e) = db::save_api_key(&conn, "stitch_api_key", &key) {
+            eprintln!("[stitch] Failed to persist API key to database: {}", e);
+        } else {
+            println!("[stitch] API key persisted to database");
+        }
+    }
+
     println!("[stitch] API key configured successfully");
     Ok(())
 }

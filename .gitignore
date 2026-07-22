@@ -21,7 +21,13 @@ Thumbs.db
 *.swp
 *.swo
 
-# Environment
+# Environment & Local Secrets
 .env
 .env.local
+.env.*.local
+config.json
+
+# Local Storage
+*.db
+*.sqlite
 

@@ -4,6 +4,7 @@ mod file_tracker;
 mod orchestrator;
 mod payload;
 mod stitch;
+mod stitch_mcp;
 mod websocket;
 
 use serde_json::json;
@@ -283,10 +284,22 @@ pub fn run() {
         }
     };
 
+    // Attempt to load persisted API key from SQLite into StitchState on startup
+    let stitch_state = stitch::StitchState::default();
+    {
+        if let Ok(persisted_key) = db::get_api_key(&conn, "stitch_api_key") {
+            if let Some(key) = persisted_key {
+                let mut api_key_guard = stitch_state.stitch_api_key.blocking_lock();
+                *api_key_guard = Some(key);
+                println!("[lib] Loaded persisted Stitch API key from database");
+            }
+        }
+    }
+
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .manage(AppState { ws_port: 5813 })
-        .manage(stitch::StitchState::default())
+        .manage(stitch_state)
         .manage(DbState {
             conn: Mutex::new(conn),
         })
@@ -303,6 +316,7 @@ pub fn run() {
             orchestrate_multi_agent,
             stitch::set_stitch_key,
             stitch::dispatch_plan_to_blackbox,
+            stitch_mcp::generate_ui_via_mcp,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -102,18 +102,6 @@ function getMessageLabel(role: string): string {
       </div>
     </div>
 
-    <!-- API Key Input -->
-    <div class="api-key-bar">
-      <span class="api-key-label">Gemini API Key:</span>
-      <input
-        :value="apiKey"
-        @input="emit('update:api-key', ($event.target as HTMLInputElement).value)"
-        type="password"
-        class="api-key-input"
-        placeholder="Enter your Gemini API key..."
-      />
-    </div>
-
     <!-- Input Area -->
     <div class="input-area">
       <div class="input-row">
@@ -381,48 +369,5 @@ function getMessageLabel(role: string): string {
   color: var(--warning);
 }
 
-.api-key-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 20px;
-  background: rgba(255, 255, 255, 0.03);
-  backdrop-filter: blur(8px);
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.api-key-label {
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-}
-
-.api-key-input {
-  flex: 1;
-  padding: 6px 10px;
-  background: rgba(0, 0, 0, 0.2);
-  border-radius: 4px;
-  color: var(--text-primary);
-  font-size: 12px;
-  font-family: monospace;
-  outline: none;
-  transition: border-color 0.2s;
-  border-width: 1px 1.5px 1px 1px;
-  border-style: solid;
-  border-color: rgba(255, 255, 255, 0.08);
-}
-
-.api-key-input:focus {
-  border-color: rgba(0, 122, 204, 0.4);
-}
-
-.api-key-input::placeholder {
-  color: var(--text-secondary);
-  font-family: inherit;
-}
-</style>
+}</style>
 

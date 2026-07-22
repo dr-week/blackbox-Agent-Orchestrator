@@ -36,6 +36,14 @@ pub fn init_db() -> Result<Connection> {
             last_checked_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE TABLE IF NOT EXISTS api_keys (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            key_name TEXT NOT NULL UNIQUE,
+            key_value TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        );
         ",
     )?;
 
@@ -107,5 +115,51 @@ pub fn get_all_tracked_files(conn: &Connection) -> Result<Vec<String>> {
         paths.push(row?);
     }
     Ok(paths)
+}
+
+// ── API Key Persistence Operations ─────────────────────────────────
+
+/// Save (upsert) an API key by name.
+pub fn save_api_key(conn: &Connection, key_name: &str, key_value: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO api_keys (key_name, key_value, updated_at)
+         VALUES (?1, ?2, CURRENT_TIMESTAMP)
+         ON CONFLICT(key_name) DO UPDATE SET
+            key_value = excluded.key_value,
+            updated_at = CURRENT_TIMESTAMP",
+        params![key_name, key_value],
+    )?;
+    Ok(())
+}
+
+/// Retrieve an API key by name. Returns `None` if not found.
+pub fn get_api_key(conn: &Connection, key_name: &str) -> Result<Option<String>> {
+    let mut stmt = conn.prepare(
+        "SELECT key_value FROM api_keys WHERE key_name = ?1"
+    )?;
+    let mut rows = stmt.query(params![key_name])?;
+    match rows.next()? {
+        Some(row) => {
+            let key: String = row.get(0)?;
+            Ok(Some(key))
+        }
+        None => Ok(None),
+    }
+}
+
+/// Delete an API key by name.
+pub fn delete_api_key(conn: &Connection, key_name: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM api_keys WHERE key_name = ?1",
+        params![key_name],
+    )?;
+    Ok(())
+}
+
+/// Check if any API key exists in the database.
+pub fn has_any_api_key(conn: &Connection) -> Result<bool> {
+    let mut stmt = conn.prepare("SELECT COUNT(1) FROM api_keys")?;
+    let count: i64 = stmt.query_row([], |row| row.get(0))?;
+    Ok(count > 0)
 }
 
