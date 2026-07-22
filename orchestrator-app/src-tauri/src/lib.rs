@@ -286,6 +286,7 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .manage(AppState { ws_port: 5813 })
+        .manage(stitch::StitchState::default())
         .manage(DbState {
             conn: Mutex::new(conn),
         })
@@ -300,6 +301,8 @@ pub fn run() {
             fix_with_blackbox,
             apply_patch,
             orchestrate_multi_agent,
+            stitch::set_stitch_key,
+            stitch::dispatch_plan_to_blackbox,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

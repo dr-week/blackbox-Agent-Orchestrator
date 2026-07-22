@@ -1,32 +1,112 @@
-use std::time::SystemTime;
-use tokio::process::Command;
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use std::sync::Arc;
+use tokio::sync::Mutex;
 
-/// Invoke the Google Stitch CLI via `gemini /stitch` to generate a UI layout
-/// from a DESIGN.md spec and a user prompt. Returns the generated HTML output.
-pub async fn generate_ui_with_stitch(prompt: &str) -> Result<String, String> {
-    let start = SystemTime::now();
+/// Thread-safe shared state holding the Stitch / Gemini API key.
+/// The key is set once by the frontend via `set_stitch_key` and
+/// consumed by `dispatch_plan_to_blackbox` — never exposed to the
+/// frontend bundle after injection.
+#[derive(Default, Clone)]
+pub struct StitchState {
+    pub stitch_api_key: Arc<Mutex<Option<String>>>,
+}
 
-    let output = Command::new("gemini")
-        .args([
-            "/stitch",
-            "--design",
-            "DESIGN.md",
-            "--prompt",
-            prompt,
-        ])
-        .output()
+/// Store the API key in Rust-managed memory (not in the frontend).
+#[tauri::command]
+pub async fn set_stitch_key(
+    key: String,
+    state: tauri::State<'_, StitchState>,
+) -> Result<(), String> {
+    let mut api_key = state.stitch_api_key.lock().await;
+    *api_key = Some(key);
+    println!("[stitch] API key configured successfully");
+    Ok(())
+}
+
+/// Full pipeline: generate plan via Gemini, format as unified diff,
+/// then dispatch the execution payload over WebSocket to the VS Code Bridge.
+#[tauri::command]
+pub async fn dispatch_plan_to_blackbox(
+    prompt: String,
+    stitch_state: tauri::State<'_, StitchState>,
+) -> Result<String, String> {
+    let api_key = {
+        let guard = stitch_state.stitch_api_key.lock().await;
+        guard
+            .as_ref()
+            .ok_or_else(|| "Stitch API Key not configured. Call set_stitch_key first.".to_string())?
+            .clone()
+    };
+
+    // ── 1. Send Prompt to Gemini API for plan generation ────────────
+    println!("[stitch] Generating plan via Gemini for prompt: {}", &prompt[..prompt.len().min(80)]);
+
+    let client = reqwest::Client::new();
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={}",
+        api_key
+    );
+
+    let plan_payload = json!({
+        "contents": [{
+            "parts": [{
+                "text": format!(
+                    "Create a strict, step-by-step technical plan for this goal. \
+                     Output the plan as a unified diff / patch schema where applicable. \
+                     No filler. Goal: {}",
+                    prompt
+                )
+            }]
+        }],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 8192
+        }
+    });
+
+    let res = client
+        .post(&url)
+        .json(&plan_payload)
+        .send()
         .await
-        .map_err(|e| format!("Stitch CLI subprocess failed: {}", e))?;
+        .map_err(|e| format!("[stitch] Gemini network error: {}", e))?;
 
-    let elapsed = start.elapsed().unwrap_or_default().as_secs_f64();
+    let json_body: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("[stitch] Gemini parse error: {}", e))?;
 
-    if output.status.success() {
-        let html = String::from_utf8_lossy(&output.stdout).to_string();
-        println!("[stitch] UI generated in {:.2}s ({} bytes)", elapsed, html.len());
-        Ok(html)
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-        Err(format!("Stitch CLI error (exit code {:?}): {}", output.status.code(), stderr))
+    let plan_text = json_body["candidates"][0]["content"]["parts"][0]["text"]
+        .as_str()
+        .ok_or_else(|| "[stitch] Gemini returned an unexpected format.".to_string())?
+        .to_string();
+
+    println!("[stitch] Plan generated ({} chars)", plan_text.len());
+
+    // ── 2. Format the returned output into a unified diff / patch schema ──
+    let patch_payload = json!({
+        "command": "execute_plan",
+        "plan": plan_text,
+        "schema": "unified_diff",
+        "source": "stitch_api"
+    });
+
+    // ── 3. Dispatch execution payload over WebSocket to VS Code Bridge ──
+    println!("[stitch] Dispatching plan to VS Code Bridge at ws://127.0.0.1:5813");
+
+    let ws_url = "ws://127.0.0.1:5813";
+    let ws_message = patch_payload.to_string();
+
+    match crate::websocket::send_and_receive(ws_url, &ws_message).await {
+        Ok(response) => {
+            println!("[stitch] VS Code Bridge responded successfully");
+            Ok(format!(
+                "Plan generated & sent to Blackbox AI via WS Bridge. Response: {}",
+                response
+            ))
+        }
+        Err(e) => Err(format!("[stitch] WebSocket dispatch failed: {}", e)),
     }
 }
 

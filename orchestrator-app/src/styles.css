@@ -1,3 +1,7 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
 :root {
   --bg-primary: #1e1e1e;
   --bg-secondary: #252526;
@@ -11,6 +15,14 @@
   --error: #f44747;
   --border: #3c3c3c;
   --sidebar-width: 280px;
+
+  /* Synthwave design tokens */
+  --synth-dark: #05040a;
+  --synth-card: #0b0914;
+  --synth-cyan: #00f0ff;
+  --synth-neon-blue: #2563eb;
+  --synth-violet: #8b5cf6;
+  --synth-magenta: #d946ef;
 }
 
 * {

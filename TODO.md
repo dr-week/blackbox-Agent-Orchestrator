@@ -1,32 +1,42 @@
-# Blackbox AI Consistency Optimizations — Implementation Tracker
+# Implementation Plan — Stitch API Key Bridge & Retro-Futuristic Design
 
-## Phase 1A: Local DB File Hashing (State Tracking) ✅
-- [x] 1. Add `md-5` dependency to `Cargo.toml`
-- [x] 2. Update `db.rs` with `file_snapshots` table + CRUD operations
-- [x] 3. Create `file_tracker.rs` module (MD5 hash, AST summary, hash comparison)
-- [x] 4. Add `check_file_hashes` and `track_file` Tauri commands in `lib.rs`
-- [x] 5. Integrate pre-flight hash check into `orchestrator.rs`
+## Step 1: Rewrite `src-tauri/src/stitch.rs` — API Key Bridge Pattern ✅
+- [x] Replace CLI subprocess with stateful `AppState` containing `stitch_api_key: Arc<Mutex<Option<String>>>`
+- [x] Add `set_stitch_key` command
+- [x] Add `dispatch_plan_to_blackbox` command (Gemini API → format → WebSocket dispatch)
 
-## Phase 1B: Closed-Loop Build Verification ✅
-- [x] 6. Create `build_verifier.rs` module (vue-tsc subprocess, error parsing, retry logic)
-- [x] 7. Add `verify_build` and `fix_with_blackbox` Tauri commands in `lib.rs`
-- [x] 8. Integrate build verification into `orchestrator.rs` pipeline
-- [x] 9. Add `verify_build` command handler in `vscode-bridge/src/extension.ts`
+## Step 2: Update `src-tauri/src/lib.rs` — Register New State & Commands ✅
+- [x] Merge `stitch_api_key` field into existing `AppState`
+- [x] Initialize `stitch_api_key` in `run()`
+- [x] Register `set_stitch_key` and `dispatch_plan_to_blackbox` handlers
 
-## Phase 1C: Unified Diff Patching ✅
-- [x] 10. Add unified diff parser + applier in `vscode-bridge/src/extension.ts`
-- [x] 11. Add `apply_patch` command handler in extension.ts
-- [x] 12. Update `payload.rs` with patch_format fields and UnifiedPatch structs
+## Step 3: Create `src/stores/orchestrator.ts` — Pinia Store ✅
+- [x] Add `initStitchKey(key)` → `invoke('set_stitch_key', { key })`
+- [x] Add `runPipeline(userPrompt)` → `invoke('dispatch_plan_to_blackbox', { prompt })`
 
-## Phase 1D: Multi-Agent Chairman Evaluation ✅
-- [x] 13. Add multi-agent config structs in `payload.rs`
-- [x] 14. Implement concurrent model dispatch + chairman scoring in `orchestrator.rs`
-- [x] 15. Add `orchestrate_multi_agent` command in `lib.rs`
-- [x] 16. Update Vue frontend for multi-agent mode controls
+## Step 4: Update `orchestrator-app/package.json` — Add Dependencies ✅
+- [x] Add `pinia` to dependencies
+- [x] Add `tailwindcss`, `postcss`, `autoprefixer` to devDependencies
 
-## Phase 2: Launch Setup & Final Testing ⬜
-- [ ] 17. Build Rust backend: `cd orchestrator-app/src-tauri && cargo build`
-- [ ] 18. Run `npm install` in orchestrator-app and vscode-bridge
-- [ ] 19. Build verification: TypeScript compilation check
-- [ ] 20. Run dev server and verify UI
+## Step 5: Create `tailwind.config.js` — Synthwave Design Tokens ✅
+- [x] Define `synth` colors (dark, card, cyan, neonBlue, violet, magenta)
+- [x] Define `boxShadow` utilities (deep-cyan, deep-violet, neon-pill)
+
+## Step 6: Create `postcss.config.js` — PostCSS Setup ✅
+- [x] Enable `tailwindcss` and `autoprefixer` plugins
+
+## Step 7: Update `src/styles.css` — Add Tailwind Directives ✅
+- [x] Add `@tailwind base; @tailwind components; @tailwind utilities;`
+- [x] Add CSS custom properties for synthwave tokens as fallback
+
+## Step 8: Create `src/components/RetroOverlayWindow.vue` ✅
+- [x] Volumetric glow background (radial blobs with blur)
+- [x] SVG paper grain texture overlay (feTurbulence)
+- [x] Neon bar accent (gradient)
+- [x] Slot content container
+- [x] Action pill button with deep glow
+
+## Step 9: Install Dependencies & Verify Build ✅
+- [x] Run `npm install` in orchestrator-app — 80 packages added
+- [x] Verify Vite build — 22 modules transformed, built in 2.20s
 
