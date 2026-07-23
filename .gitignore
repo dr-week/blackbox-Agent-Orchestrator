@@ -31,3 +31,13 @@ config.json
 *.db
 *.sqlite
 
+# Local Chanakya coordination database
+.blackbox/state/*.db
+.blackbox/state/*.db-shm
+.blackbox/state/*.db-wal
+.blackbox/state/agent-profile.json
+.blackbox/state/session.json
+
+# AI worktrees
+forge-worktrees/
+
