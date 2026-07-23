@@ -10,13 +10,41 @@ This repository uses a two-AI contribution system to balance speed and safety. T
 |------|--------------|------|
 | **Modi** | GPT (Lead) | Architect, planner, reviewer, difficult-code developer |
 | **Amit Shah** | Gemini (Executor) | Fast executor for small, low-risk, well-defined tasks |
-| **Chanakya** | Rule-based Coordinator | Automates task routing, status tracking, duplicate prevention |
+| **Chanakya** | Rule-based Coordinator | Automates task routing, identity mgmt, status tracking, duplicate prevention |
+
+## Identity Flow
+
+```
+Contributor starts VS Code
+        ↓
+Selects an agent identity
+        ↓
+Local agent-profile.json is created by `chanakya agent login`
+        ↓
+Chanakya validates the profile against the agents table
+        ↓
+A session token is issued and stored locally
+        ↓
+Eligible tasks (READY + assigned to agent) are displayed
+        ↓
+Contributor claims one task via `chanakya task claim`
+```
+
+## Core Rule
+
+```
+No identity   → No session
+No session    → No tasks
+No claimed    → No editing
+Wrong worktree → HALT
+Identity mismatch → HALT
+```
 
 ## How It Works
 
 ```
                    ┌─────────────┐
-                   │  Chanakya   │  (Task creation + routing)
+                   │  Chanakya   │  (Task creation + routing + identity)
                    └──────┬──────┘
                           │
               ┌───────────┴───────────┐
@@ -35,15 +63,17 @@ This repository uses a two-AI contribution system to balance speed and safety. T
 
 1. **Chanakya** receives a task request and evaluates it based on complexity, risk, ambiguity, and blast radius.
 2. **Chanakya** calculates a routing score and assigns the task to either Modi or Amit Shah.
-3. **The assigned AI** claims the task, reserves required files, and begins work.
-4. **Upon completion**, the AI performs a handoff back through Chanakya.
-5. **Modi reviews** all of Amit Shah's production-code changes before merge.
+3. **The assigned AI** authenticates via `chanakya agent login` and verifies with `chanakya whoami`.
+4. **The AI** runs `chanakya tasks mine` to see eligible tasks, then `chanakya task claim <ID>` to claim.
+5. **The AI** implements the solution, reserves required files, and begins work.
+6. **Upon completion**, the AI performs a handoff back through Chanakya.
+7. **Modi reviews** all of Amit Shah's production-code changes before merge.
 
 ## Guardrails
 
 - **Amit Shah** has a strict forbidden-areas list and must not touch database, security, or architecture code.
 - **Modi** may delegate child tasks to Amit Shah but must review all output.
-- **Chanakya** enforces the rule: no task record → no coding; no review → no merge.
+- **Chanakya** enforces the rule: no identity → no session → no tasks → no editing.
 - All decisions are recorded in the decisions log for auditability.
 
 ## Status Definitions
@@ -84,4 +114,19 @@ All handoffs between agents follow a structured template that includes:
 - Tests passed and failed
 - Known risks and unverified assumptions
 - Git status and next safe action
+
+## Chanakya CLI Commands
+
+| Command | Description |
+|---------|-------------|
+| `chanakya whoami` | Verify identity and session status |
+| `chanakya agent login <id>` | Authenticate and create session |
+| `chanakya agent logout` | Close session and clear identity |
+| `chanakya agent register <id> --name <n> --role <r> --model <m>` | Register new contributor |
+| `chanakya agent list` | List all registered agents |
+| `chanakya tasks mine` | Show READY tasks for current agent |
+| `chanakya task claim <ID>` | Atomically claim a task |
+| `chanakya task heartbeat <ID>` | Send heartbeat to keep claim alive |
+
+For detailed identity management instructions, see `docs/IDENTITY_AND_SESSION_MANAGEMENT.md`.
 
