@@ -1,6 +1,5 @@
 use crate::db;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -183,15 +182,6 @@ pub fn chanakya_whoami(
         }
         None => "NO_ACTIVE_SESSION",
     };
-
-    let output = json!({
-        "agent_id": agent_info.id,
-        "display_name": agent_info.display_name,
-        "role": agent_info.role,
-        "model": agent_info.model,
-        "workspace": profile.workspace,
-        "status": status,
-    });
 
     // Pretty-print the result
     Ok(format!(
@@ -403,3 +393,137 @@ pub fn chanakya_tasks_mine(
     for task in &tasks {
         output.push_str(&format!(
             "\nID: {}\nTitle: {}\nPriority: {}\nRouting Score: {}\nGoal: {}\n---\n",
+            task.id, task.title, task.priority, task.routing_score, task.goal
+        ));
+    }
+    output.push_str(&format!("\nTotal: {} ready task(s)\n", tasks.len()));
+    output.push_str("Run `chanakya task claim <TASK-ID>` to claim one.\n");
+    Ok(output)
+}
+
+/// `chanakya task claim <TASK-ID>` — Atomically claim a task.
+#[tauri::command]
+pub fn chanakya_task_claim(
+    db_state: State<'_, crate::DbState>,
+    task_id: String,
+) -> Result<String, String> {
+    // Step 1: Get current identity
+    let profile = read_profile()?;
+
+    let conn = db_state.conn.lock()
+        .map_err(|e| format!("DB lock error: {}", e))?;
+
+    // Step 2: Verify agent
+    let agent = db::get_agent(&conn, &profile.agent_id)
+        .map_err(|e| format!("Database error: {}", e))?
+        .ok_or_else(|| format!("HALT: UNKNOWN CONTRIBUTOR\nAgent '{}' not in database.", profile.agent_id))?;
+
+    if agent.status != "ACTIVE" {
+        return Ok(format!("HALT: CONTRIBUTOR NOT ACTIVE\nAgent '{}' is '{}'.", agent.id, agent.status));
+    }
+
+    // Step 3: Get the task
+    let task = db::get_task(&conn, &task_id)
+        .map_err(|e| format!("Database error: {}", e))?
+        .ok_or_else(|| format!("Task '{}' not found.", task_id))?;
+
+    if task.assigned_agent_id != profile.agent_id {
+        return Ok(format!(
+            "HALT: TASK NOT ASSIGNED\nTask '{}' is assigned to '{}', not '{}'.",
+            task_id, task.assigned_agent_id, profile.agent_id
+        ));
+    }
+
+    if task.status != "READY" {
+        return Ok(format!(
+            "Task '{}' is not READY. Current status: {}\nOnly READY tasks can be claimed.",
+            task_id, task.status
+        ));
+    }
+
+    // Step 4: Atomic claim
+    let claimed = db::claim_task(&conn, &task_id, &profile.agent_id)
+        .map_err(|e| format!("Failed to claim task: {}", e))?;
+
+    if claimed {
+        Ok(format!(
+            "TASK CLAIMED SUCCESSFULLY\nTask ID: {}\nTitle: {}\nAgent: {} ({})\nStatus: CLAIMED\nPriority: {}\n\nDo not edit files until you have read the task template.",
+            task.id, task.title, agent.display_name, agent.id, task.priority
+        ))
+    } else {
+        // Race condition — another agent claimed it first
+        Ok(format!(
+            "HALT: TASK ALREADY CLAIMED\nTask '{}' was claimed by another agent before you.\nRun `chanakya tasks mine` to see remaining ready tasks.",
+            task_id
+        ))
+    }
+}
+
+/// `chanakya agent logout` — Clear local session and mark session as CLOSED in DB.
+#[tauri::command]
+pub fn chanakya_agent_logout(
+    db_state: State<'_, crate::DbState>,
+) -> Result<String, String> {
+    let profile = match read_profile() {
+        Ok(p) => p,
+        Err(_) => return Ok("No active profile found. Already logged out.".to_string()),
+    };
+
+    let conn = db_state.conn.lock()
+        .map_err(|e| format!("DB lock error: {}", e))?;
+
+    let workspace = std::env::current_dir()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_string();
+
+    // Close any active sessions
+    if let Ok(Some(session)) = db::get_active_session(&conn, &profile.agent_id, &workspace) {
+        let _ = db::close_session(&conn, &session.id);
+    }
+
+    // Clear local session file
+    clear_session()?;
+
+    // Remove profile
+    let p_path = profile_path();
+    if p_path.exists() {
+        let _ = fs::remove_file(&p_path);
+    }
+
+    Ok(format!(
+        "LOGOUT SUCCESSFUL\nAgent '{}' ({}) logged out.\nAll sessions closed.",
+        profile.display_name, profile.agent_id
+    ))
+}
+
+/// `chanakya task heartbeat <TASK-ID>` — Send heartbeat to keep task claim alive.
+#[tauri::command]
+pub fn chanakya_task_heartbeat(
+    db_state: State<'_, crate::DbState>,
+    task_id: String,
+) -> Result<String, String> {
+    let profile = read_profile()?;
+
+    let conn = db_state.conn.lock()
+        .map_err(|e| format!("DB lock error: {}", e))?;
+
+    let task = db::get_task(&conn, &task_id)
+        .map_err(|e| format!("Database error: {}", e))?
+        .ok_or_else(|| format!("Task '{}' not found.", task_id))?;
+
+    if task.assigned_agent_id != profile.agent_id {
+        return Ok(format!(
+            "HALT: NOT ASSIGNED\nTask '{}' is not assigned to you.", task_id
+        ));
+    }
+
+    // Update the task's updated_at as a heartbeat signal
+    db::update_task_status(&conn, &task_id, &task.status)
+        .map_err(|e| format!("Database error: {}", e))?;
+
+    Ok(format!(
+        "HEARTBEAT ACKNOWLEDGED\nTask: {}\nStatus: {}\nClaim refreshed.", task_id, task.status
+    ))
+}
+

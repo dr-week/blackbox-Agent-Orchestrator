@@ -1,7 +1,7 @@
 # Phase 1 Functional Milestone — Progress Tracker
 
 ## Check 1: Git divergence resolved
-- [ ] Commit staged work (27 new skill/template/CI files)
+- [x] Commit staged work (27 new skill/template/CI files)
 - [ ] Rebase onto `origin/master`
 - [ ] Push
 

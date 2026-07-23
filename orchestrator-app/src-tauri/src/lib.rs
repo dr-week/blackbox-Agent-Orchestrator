@@ -1,4 +1,5 @@
 mod build_verifier;
+mod chanakya;
 mod db;
 mod file_tracker;
 mod orchestrator;
@@ -203,7 +204,7 @@ async fn fix_with_blackbox(
     let original_content = std::fs::read_to_string(&file_path)
         .map_err(|e| format!("Failed to read file: {}", e))?;
 
-    match build_verifier::fix_vue_with_retry(&conn, &file_path, &original_content, &api_key, 3) {
+    match build_verifier::fix_vue_with_retry(&conn, &file_path, &original_content, &api_key, 3).await {
         Ok(fixed_content) => {
             // Write the fixed content back
             std::fs::write(&file_path, &fixed_content)
@@ -304,6 +305,7 @@ pub fn run() {
             conn: Mutex::new(conn),
         })
         .invoke_handler(tauri::generate_handler![
+            // Pipeline commands
             orchestrate_pipeline,
             generate_plan,
             dispatch_to_vscode,
@@ -314,11 +316,20 @@ pub fn run() {
             fix_with_blackbox,
             apply_patch,
             orchestrate_multi_agent,
+            // Stitch API commands
             stitch::set_stitch_key,
             stitch::dispatch_plan_to_blackbox,
             stitch_mcp::generate_ui_via_mcp,
+            // Chanakya identity & session commands
+            chanakya::chanakya_whoami,
+            chanakya::chanakya_agent_login,
+            chanakya::chanakya_agent_register,
+            chanakya::chanakya_agent_list,
+            chanakya::chanakya_agent_logout,
+            chanakya::chanakya_tasks_mine,
+            chanakya::chanakya_task_claim,
+            chanakya::chanakya_task_heartbeat,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
-
