@@ -31,3 +31,10 @@ config.json
 *.db
 *.sqlite
 
+# Blackbox Agent Local State
+.blackbox/state/agent-profile.json
+.blackbox/state/session.json
+.blackbox/state/*.db
+.blackbox/state/*.db-shm
+.blackbox/state/*.db-wal
+
