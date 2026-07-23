@@ -2,8 +2,9 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { invoke } from '@tauri-apps/api/core'
 import { listen, UnlistenFn } from '@tauri-apps/api/event'
-import { Activity, Key, Play, Square, Radio, Terminal, GitBranch, BugOff, CheckCircle, AlertCircle } from '@lucide/vue'
+import { Activity, Key, Play, Square, Radio, Terminal, GitBranch, BugOff, CheckCircle, AlertCircle, Cpu } from '@lucide/vue'
 import { useOrchestratorStore } from '@/stores/orchestrator'
+import DeepGlass from '@/components/layout/DeepGlass.vue'
 
 const store = useOrchestratorStore()
 
@@ -21,12 +22,10 @@ let unlistenPipelineLog: UnlistenFn | null = null
 
 // ── Lifecycle ─────────────────────────────────────────────────────
 onMounted(async () => {
-  // Listen for pipeline-log events from Rust
   unlistenPipelineLog = await listen<{ stage: string; message: string }>('pipeline-log', (event) => {
     pipelineLogs.value.push(event.payload)
   })
 
-  // Try to connect to VS Code Bridge
   try {
     ws = new WebSocket('ws://127.0.0.1:5813')
     ws.onopen = () => { bridgeConnected.value = true }
@@ -36,13 +35,10 @@ onMounted(async () => {
     bridgeConnected.value = false
   }
 
-  // Check if a persisted API key exists
   try {
     const status = await invoke<string>('check_bridge_status').catch(() => 'offline')
     bridgeConnected.value = status !== 'offline'
-  } catch {
-    // Bridge check is non-critical
-  }
+  } catch { /* non-critical */ }
 })
 
 onUnmounted(() => {
@@ -80,8 +76,8 @@ function getStageColor(stage: string): string {
 </script>
 
 <template>
-  <!-- Master Container: 100vh flex layout, dark theme -->
-  <div class="flex h-screen w-full overflow-hidden bg-[#050505] font-sans text-white selection:bg-cyan-500/30">
+  <!-- Master Container: 100vh flex layout -->
+  <div class="flex h-screen w-full overflow-hidden selection:bg-cyan-500/30">
     
     <!-- ============================================================ -->
     <!-- 1. GLOBAL SIDEBAR (Fixed width, control panel)               -->
@@ -126,8 +122,8 @@ function getStageColor(stage: string): string {
           </div>
 
           <!-- Bridge Status -->
-          <div class="rounded-xl border border-white/5 bg-black/40 p-3">
-            <div class="flex items-center justify-between">
+          <DeepGlass hoverGlow="none" class="!p-0">
+            <div class="flex items-center justify-between px-3 py-3">
               <span class="font-mono text-xs text-white/60">Bridge</span>
               <span 
                 class="flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider"
@@ -137,11 +133,11 @@ function getStageColor(stage: string): string {
                 {{ bridgeConnected ? 'Connected' : 'Offline' }}
               </span>
             </div>
-          </div>
+          </DeepGlass>
 
           <!-- API Key Status -->
-          <div class="rounded-xl border border-white/5 bg-black/40 p-3">
-            <div class="flex items-center justify-between">
+          <DeepGlass hoverGlow="none" class="!p-0">
+            <div class="flex items-center justify-between px-3 py-3">
               <span class="font-mono text-xs text-white/60">API Key</span>
               <span 
                 class="flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider"
@@ -151,7 +147,7 @@ function getStageColor(stage: string): string {
                 {{ apiKeyConfigured ? 'Ready' : 'Missing' }}
               </span>
             </div>
-          </div>
+          </DeepGlass>
         </nav>
       </div>
 
@@ -180,7 +176,6 @@ function getStageColor(stage: string): string {
           <span class="font-mono text-xs">/ Dashboard / {{ activeView === 'chat' ? 'Chat' : activeView === 'dag' ? 'Pipeline DAG' : 'Logs' }}</span>
         </div>
 
-        <!-- API Key Status Indicator (non-intrusive alert) -->
         <div 
           v-if="!apiKeyConfigured"
           class="flex items-center gap-2 rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-1 text-xs text-amber-400"
@@ -201,7 +196,7 @@ function getStageColor(stage: string): string {
         
         <!-- ─── Onboarding: API Key Setup ─── -->
         <div v-if="!apiKeyConfigured" class="mx-auto mt-20 max-w-lg">
-          <div class="rounded-2xl border border-white/10 bg-[#0d0d12] p-8 shadow-2xl">
+          <DeepGlass hoverGlow="cyan">
             <div class="mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-blue-500/20 bg-blue-500/10 text-blue-400">
               <Key class="h-6 w-6" />
             </div>
@@ -226,33 +221,38 @@ function getStageColor(stage: string): string {
                 {{ isSavingKey ? 'Saving...' : 'Save' }}
               </button>
             </div>
-          </div>
+          </DeepGlass>
 
           <!-- Onboarding info card -->
-          <div class="mt-6 rounded-xl border border-white/5 bg-white/[0.02] p-4">
+          <DeepGlass hoverGlow="violet" floating class="mt-6">
             <div class="flex items-start gap-3">
-              <Radio class="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
-              <div class="text-xs leading-relaxed text-white/50">
+              <div class="mt-0.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2">
+                <Cpu class="h-4 w-4 text-cyan-400" />
+              </div>
+              <div class="text-xs leading-relaxed text-white/60">
                 <p class="font-medium text-white/80">Why do I need an API key?</p>
-                <p class="mt-1">AI Sandwich uses Google's Stitch API and Gemini to generate code. Your key is stored in Rust-backed memory and never exposed to the frontend bundle. It persists across app restarts via encrypted SQLite storage.</p>
+                <p class="mt-1">AI Sandwich uses Google's Stitch API and Gemini to generate code. Your key is stored in Rust-backed memory and never exposed to the frontend bundle. It persists across app restarts via SQLite storage.</p>
               </div>
             </div>
-          </div>
+          </DeepGlass>
         </div>
 
         <!-- ─── Chat View (when key is configured) ─── -->
         <div v-else-if="activeView === 'chat'" class="mx-auto max-w-4xl">
-          <!-- Pipeline Log Feed -->
-          <div v-if="pipelineLogs.length > 0" class="mb-6 space-y-1">
-            <h4 class="mb-2 font-mono text-xs uppercase tracking-wider text-white/40">Pipeline Activity</h4>
-            <div
+          <!-- Pipeline Log Feed wrapped in DeepGlass -->
+          <div v-if="pipelineLogs.length > 0" class="mb-6 space-y-2">
+            <h4 class="mb-3 font-mono text-xs uppercase tracking-wider text-white/40">Pipeline Activity</h4>
+            <DeepGlass
               v-for="(log, i) in pipelineLogs"
               :key="i"
-              class="flex items-center gap-2 rounded-lg border border-white/5 bg-black/30 px-3 py-2 font-mono text-xs"
+              hoverGlow="none"
+              class="!p-0"
             >
-              <span :class="getStageColor(log.stage)" class="shrink-0 font-semibold">{{ log.stage }}</span>
-              <span class="text-white/60">{{ log.message }}</span>
-            </div>
+              <div class="flex items-center gap-2 px-4 py-3 font-mono text-xs">
+                <span :class="getStageColor(log.stage)" class="shrink-0 font-semibold">{{ log.stage }}</span>
+                <span class="text-white/60">{{ log.message }}</span>
+              </div>
+            </DeepGlass>
           </div>
 
           <!-- Empty state / welcome -->
@@ -284,30 +284,37 @@ function getStageColor(stage: string): string {
 
         <!-- ─── DAG View ─── -->
         <div v-else-if="activeView === 'dag'" class="flex h-full items-center justify-center">
-          <div class="text-center">
+          <DeepGlass hoverGlow="violet" class="max-w-md text-center">
             <GitBranch class="mx-auto h-12 w-12 text-white/20" />
             <h3 class="mt-4 text-lg font-medium text-white/60">Pipeline DAG</h3>
             <p class="mt-1 text-sm text-white/30">Visual pipeline editor coming soon.</p>
-          </div>
+          </DeepGlass>
         </div>
 
         <!-- ─── Logs View ─── -->
         <div v-else-if="activeView === 'logs'" class="mx-auto max-w-4xl">
           <h3 class="mb-4 font-mono text-xs uppercase tracking-wider text-white/40">Execution Logs</h3>
-          <div v-if="pipelineLogs.length === 0" class="rounded-xl border border-white/5 bg-black/20 p-8 text-center">
-            <BugOff class="mx-auto h-8 w-8 text-white/20" />
-            <p class="mt-2 text-sm text-white/30">No logs yet. Run a pipeline to see activity.</p>
+          
+          <div v-if="pipelineLogs.length === 0">
+            <DeepGlass hoverGlow="none" class="text-center">
+              <BugOff class="mx-auto h-8 w-8 text-white/20" />
+              <p class="mt-2 text-sm text-white/30">No logs yet. Run a pipeline to see activity.</p>
+            </DeepGlass>
           </div>
-          <div v-else class="space-y-1">
-            <div
+          
+          <div v-else class="space-y-2">
+            <DeepGlass
               v-for="(log, i) in [...pipelineLogs].reverse()"
               :key="i"
-              class="flex items-start gap-3 rounded-lg border border-white/5 bg-black/30 px-4 py-3 font-mono text-xs"
+              hoverGlow="none"
+              class="!p-0"
             >
-              <span class="shrink-0 text-white/30">{{ pipelineLogs.length - i }}</span>
-              <span :class="getStageColor(log.stage)" class="shrink-0 font-semibold">{{ log.stage }}</span>
-              <span class="text-white/60">{{ log.message }}</span>
-            </div>
+              <div class="flex items-start gap-3 px-4 py-3 font-mono text-xs">
+                <span class="shrink-0 text-white/30">{{ pipelineLogs.length - i }}</span>
+                <span :class="getStageColor(log.stage)" class="shrink-0 font-semibold">{{ log.stage }}</span>
+                <span class="text-white/60">{{ log.message }}</span>
+              </div>
+            </DeepGlass>
           </div>
         </div>
 

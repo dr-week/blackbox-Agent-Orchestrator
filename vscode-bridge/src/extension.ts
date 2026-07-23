@@ -25,7 +25,7 @@ export function activate(context: vscode.ExtensionContext) {
                     const currentFileContent = document.getText();
 
                     // 3. Request the Patch from Blackbox AI
-                    vscode.window.showStatusBarMessage(`Blackbox AI: Generating patch for ${payload.targetFile}...`, 3000);
+                    vscode.window.setStatusBarMessage(`Blackbox AI: Generating patch for ${payload.targetFile}...`, 3000);
                     const rawPatch = await generateBlackboxPatch(
                         payload.planInstructions, 
                         currentFileContent, 
