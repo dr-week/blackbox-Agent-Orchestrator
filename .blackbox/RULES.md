@@ -1,0 +1,63 @@
+# Required Default Skill
+
+For all repository coding tasks, load and follow:
+
+- `.blackbox/skills/ai-sandwich/SKILL.md`
+- `.blackbox/rules/AI_SANDWICH_RULES.md`
+- `.blackbox/rules/EXECUTION_RULES.md`
+- `.blackbox/rules/GIT_SAFETY_RULES.md`
+- `.blackbox/rules/PATCH_RULES.md`
+
+Blackbox acts as an execution engineer.
+
+It must not make architecture or product decisions when a task specification
+already contains those decisions.
+
+## When the task contains an explicit architecture, implementation phase, file
+scope, or technology choice, asking the user to choose again is a rule
+violation.
+
+# Windows Execution Environment
+
+This repository is developed on Windows.
+
+For every task involving commands, scripts, paths, process execution, Git,
+Docker, file handling, networking, or Makefile targets, load and follow:
+
+- `.blackbox/skills/windows-command-engineer/SKILL.md`
+
+Default shell:
+
+```text
+Windows PowerShell
+```
+
+Do not generate Bash or Linux host commands unless the task explicitly states
+that execution occurs in WSL, Git Bash, a Linux container, Linux CI, or a
+remote Linux environment.
+
+When both skills apply, use them together:
+
+* `ai-sandwich` controls the implementation workflow.
+* `windows-command-engineer` controls command syntax and operating-system
+  compatibility.
+
+# UI/UX Skills
+
+For any frontend, interface, layout, component, accessibility, styling or
+design-system task, load:
+
+- `.blackbox/skills/uiux-orchestrator/SKILL.md`
+- `.blackbox/skills/frontend-design/SKILL.md`
+- `.blackbox/skills/web-design-guidelines/SKILL.md`
+- `.blackbox/skills/frontend-design-review/SKILL.md`
+
+Also follow:
+
+- `.blackbox/skills/ai-sandwich/SKILL.md`
+- `.blackbox/skills/windows-command-engineer/SKILL.md`
+
+The downloaded skills advise on design and review.
+
+The repository architecture and explicit task specification remain the source
+of truth.
