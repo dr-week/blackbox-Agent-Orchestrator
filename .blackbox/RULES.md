@@ -61,3 +61,33 @@ The downloaded skills advise on design and review.
 
 The repository architecture and explicit task specification remain the source
 of truth.
+
+# Major Workflow Skill
+
+For any task involving multiple agents, multiple providers, workflow graphs,
+parallel execution, automation, task queues, agent stacking, provider fallback,
+file leases, worktrees, review stacking or consensus, load:
+
+```text
+.blackbox/skills/major-workflow-orchestrator/SKILL.md
+```
+
+Also load:
+
+```text
+.blackbox/skills/ai-sandwich/SKILL.md
+.blackbox/skills/windows-command-engineer/SKILL.md
+.blackbox/skills/conflict-manager/SKILL.md
+```
+
+Load `uiux-orchestrator` when frontend or UI work is included.
+
+Blackbox executes the declared workflow.
+
+Blackbox must not invent a new architecture when the task already defines one.
+
+Writing agents must use non-overlapping file scopes.
+
+Review agents are always read-only.
+
+No agent may commit, push, merge or release without human approval.
