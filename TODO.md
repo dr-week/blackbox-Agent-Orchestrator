@@ -2,24 +2,24 @@
 
 ## Check 1: Git divergence resolved
 - [x] Commit staged work (27 new skill/template/CI files)
-- [ ] Rebase onto `origin/master`
-- [ ] Push
+- [x] Rebase onto `origin/master`
+- [x] Push
 
 ## Check 2: `docker-compose.yml` created
-- [ ] PostgreSQL service (port 5432)
-- [ ] Redis service (port 6379)
-- [ ] Adminer service (port 8080)
-- [ ] Nginx service (port 80)
+- [x] PostgreSQL service (port 5432)
+- [x] Redis service (port 6379)
+- [x] Adminer service (port 8080)
+- [x] Nginx service (port 80)
 
 ## Check 3: `Makefile` created with targets
-- [ ] `make up` — Start all Docker services
-- [ ] `make down` — Stop all Docker services
-- [ ] `make doctor` — Health checks
-- [ ] `make status` — Docker + Git summary
-- [ ] `make check-conflicts` — Scan for conflict markers
+- [x] `make up` — Start all Docker services
+- [x] `make down` — Stop all Docker services
+- [x] `make doctor` — Health checks
+- [x] `make status` — Docker + Git summary
+- [x] `make check-conflicts` — Scan for conflict markers
 
 ## Check 4: `.env.example` created
-- [ ] Template environment variables
+- [x] Template environment variables
 
 ## Check 5: Validation
 - [ ] `git status` clean
