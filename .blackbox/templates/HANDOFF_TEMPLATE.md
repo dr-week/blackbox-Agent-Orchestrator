@@ -1,60 +1,76 @@
-# Handoff Template
+# Handoff Record
 
 ## Task ID
-`FORGE-COORD-NNN`
+
+`TASK-ID`
 
 ## From
-<!-- Modi / Amit Shah -->
+
+`agent-id`
 
 ## To
-<!-- Modi / Amit Shah / Chanakya -->
 
-## Current Status
-<!-- CLAIMED | IN_PROGRESS | REVIEW | BLOCKED -->
+`agent-id`
 
-## Completed Work
-<!-- What has been accomplished so far -->
+## Current status
 
-## Remaining Work
-<!-- What still needs to be done -->
+CLAIMED / IN_PROGRESS / REVIEW / BLOCKED
 
-## Files Inspected
-<!-- List of files read during this task -->
+## Completed work
 
-## Files Changed
-<!-- List of files modified, created, or deleted -->
+* ...
+
+## Remaining work
+
+* ...
+
+## Files inspected
+
+* ...
+
+## Files changed
 
 | File | Change Type | Summary |
 |------|-------------|---------|
 | path/to/file | create / modify / delete | Brief description |
 
-## Commands Executed
+## Commands executed
 
 | # | Command | Exit Code | Result |
 |---|---------|-----------|--------|
 | 1 | `command` | 0 / non-zero | success / failure detail |
 
-## Tests Passed
-<!-- List of passing tests with evidence -->
+## Tests passed
 
-## Tests Failed
-<!-- List of failing tests with error output -->
+* ...
 
-## Failed Attempts
-<!-- Describe any approaches that failed and why -->
+## Tests failed
 
-## Known Risks
-<!-- What could go wrong? What edge cases are untested? -->
+* ...
 
-## Unverified Assumptions
-<!-- What have we assumed without verification? -->
+## Failed attempts
 
-## Git Status
-<!-- Output of git status --short before handoff -->
+* ...
+
+## Known risks
+
+* ...
+
+## Unverified assumptions
+
+* ...
+
+## Git status
+
+```text
+<output of git status --short>
+```
 
 ## Branch
-<!-- Current git branch -->
 
-## Next Safe Action
-<!-- What should the receiving AI do next? -->
+`task/BRANCH-NAME`
+
+## Next safe action
+
+* ...
 

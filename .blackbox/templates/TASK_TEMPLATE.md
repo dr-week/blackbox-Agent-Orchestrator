@@ -1,82 +1,91 @@
-# Task Template
+# TASK-ID: Task title
 
-## Task ID
-`FORGE-COORD-NNN`
+## Status
 
-## Title
-<!-- Brief, descriptive title -->
+DRAFT
+
+## Assigned agent
+
+`modi` / `amit_shah`
 
 ## Goal
-<!-- What needs to be accomplished and why -->
+
+One measurable outcome.
 
 ## Background
-<!-- Context and motivation for this task -->
 
-## Verified Starting State
-<!-- Run these checks before starting -->
+Only information required to understand the task.
 
-```
+## Verified starting state
+
+```cmd
 git status --short
 git branch --show-current
 git log -1 --oneline
 ```
 
-## Assigned Role
-<!-- Modi / Amit Shah -->
+Evidence file:
 
-## Task Status
-<!-- DRAFT | TRIAGE | READY | CLAIMED | IN_PROGRESS | BLOCKED | REVIEW | CHANGES_REQUESTED | DONE | CANCELLED -->
+```text
+STATUS: READY
+```
 
-## Priority
-<!-- High / Medium / Low -->
+## Scope score
 
-## Routing Fields
+```yaml
+complexity: 1
+risk: 1
+ambiguity: 1
+blast_radius: 1
+estimated_files: 1
+cross_package: false
+database_change: false
+protocol_change: false
+security_sensitive: false
+```
 
-| Field | Value |
-|-------|-------|
-| Complexity (1–5) | |
-| Risk (1–5) | |
-| Ambiguity (1–5) | |
-| Blast Radius (1–5) | |
-| Routing Score | |
-| Estimated Files | |
-| Cross-Package | true/false |
-| Database Change | true/false |
-| Protocol Change | true/false |
-| Security Sensitive | true/false |
-| Protected File Affected | true/false |
+## Routing score
+
+Calculated automatically: `complexity + risk + ambiguity + blast_radius`
 
 ## Dependencies
-<!-- List task IDs that must be DONE before this one -->
 
-## Allowed Files
-<!-- List of files that may be modified -->
+- None
 
-## Forbidden Files
-<!-- List of files that must NOT be modified -->
+## Allowed files
 
-## Acceptance Criteria
-<!-- Concrete, testable criteria for completion -->
+- Exact path
 
-## Required Tests
-<!-- Tests that must pass before marking DONE -->
+## Forbidden files
 
-## Stop Conditions
-<!-- Conditions under which work should halt and escalate -->
+- Exact path or directory
 
-## Handoff Requirements
-<!-- What must be included in the handoff record -->
+## Requirements
 
-- [ ] Completed work summary
-- [ ] Remaining work summary
-- [ ] Files inspected
-- [ ] Files changed (with diffs)
-- [ ] Commands executed (with exit codes)
-- [ ] Tests passed / failed
-- [ ] Known risks
-- [ ] Unverified assumptions
-- [ ] Git status snapshot
+1.
+2.
+3.
 
-## Git Permission
-<!-- Full / Feature branch only / Read only -->
+## Acceptance criteria
+
+- Observable result
+- Observable result
+
+## Required tests
+
+```cmd
+exact command
+```
+
+## Stop conditions
+
+- Condition requiring halt
+
+## Handoff requirements
+
+- Required handoff information
+
+## Git permission
+
+No commit, push, merge, rebase, or reset automatically.
 

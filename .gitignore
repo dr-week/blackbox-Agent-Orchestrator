@@ -41,3 +41,6 @@ config.json
 # AI worktrees
 forge-worktrees/
 
+# Stitch design context (generated files)
+.stitch/
+

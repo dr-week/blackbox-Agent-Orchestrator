@@ -1,0 +1,36 @@
+# CODEOWNERS — Automatic review assignment
+#
+# Each line is a file pattern followed by one or more owners.
+# Order matters: the last matching pattern takes precedence.
+
+# Default owner for all files
+* @dr-week
+
+# Modi owns architecture-sensitive areas
+/orchestrator-app/src-tauri/              @dr-week
+/vscode-bridge/                           @dr-week
+/.github/workflows/                       @dr-week
+
+# Root configuration files
+/package.json                             @dr-week
+/orchestrator-app/package.json            @dr-week
+/orchestrator-app/src-tauri/Cargo.toml    @dr-week
+
+# Database and migration files
+/**/*.sql                                 @dr-week
+
+# Coordination architecture
+/tools/chanakya/                          @dr-week
+/.blackbox/skills/core/                   @dr-week
+/.blackbox/skills/roles/modi.md           @dr-week
+/.blackbox/skills/roles/chanakya.md       @dr-week
+
+# DevOps and security
+/.github/CODEOWNERS                       @dr-week
+/.github/PULL_REQUEST_TEMPLATE.md         @dr-week
+
+# Protected protocol definitions
+/orchestrator-app/src-tauri/src/lib.rs    @dr-week
+/orchestrator-app/src-tauri/src/payload.rs @dr-week
+/orchestrator-app/src-tauri/src/websocket.rs @dr-week
+
