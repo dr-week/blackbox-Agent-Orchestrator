@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "providers": {
+    "gemini": {
+      "enabled": false,
+      "apiKey": "",
+      "model": ""
+    },
+    "openaiCompatible": {
+      "enabled": false,
+      "baseUrl": "",
+      "apiKey": "",
+      "model": ""
+    },
+    "xai": {
+      "enabled": false,
+      "apiKey": "",
+      "model": ""
+    },
+    "ollama": {
+      "enabled": true,
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "model": ""
+    }
+  },
+  "development": {
+    "mockProviders": false,
+    "verboseLogs": false
+  }
+}
+

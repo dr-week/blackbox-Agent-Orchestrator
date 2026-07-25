@@ -91,3 +91,39 @@ Writing agents must use non-overlapping file scopes.
 Review agents are always read-only.
 
 No agent may commit, push, merge or release without human approval.
+
+# Local Runtime and Secret Safety
+
+For any task involving API keys, provider configuration, first-run state,
+onboarding, runtime databases, local app state, logs, installation state or
+machine-specific settings, load:
+
+```text
+.blackbox/skills/local-runtime-safety/SKILL.md
+```
+
+Also load:
+
+```text
+.blackbox/skills/windows-command-engineer/SKILL.md
+.blackbox/skills/ai-sandwich/SKILL.md
+```
+
+Never commit real API keys.
+
+Never treat a missing marker file as sufficient proof that the entire
+application has never run.
+
+# Cross-Shell Execution
+
+When a task involves PowerShell, Bash, Git Bash, WSL, Docker shell or CI shell
+selection, load:
+
+```text
+.blackbox/skills/cross-shell-executor/SKILL.md
+```
+
+PowerShell remains the default host shell.
+
+Bash commands must be executed explicitly through Git Bash, WSL, a Linux
+container or Linux CI.

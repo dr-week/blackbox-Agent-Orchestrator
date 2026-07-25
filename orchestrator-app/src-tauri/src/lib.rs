@@ -1,9 +1,12 @@
 mod build_verifier;
 mod chanakya;
 mod db;
+mod encryption;
 mod file_tracker;
 mod orchestrator;
 mod payload;
+mod provider;
+mod services;
 mod stitch;
 mod stitch_mcp;
 mod websocket;

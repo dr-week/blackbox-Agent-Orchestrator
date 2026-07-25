@@ -44,3 +44,53 @@ forge-worktrees/
 # Stitch design context (generated files)
 .stitch/
 
+# AI conflict reports
+.conflict-reports/
+
+# Local AI configuration overrides
+.agent-config.local.json
+
+# ==========================================================
+# LOCAL SECRETS AND MACHINE CONFIGURATION
+# ==========================================================
+
+.local/*
+!.local/README.md
+
+# Local environment files
+*.secret
+*.secrets
+*.key
+*.pem
+*.pfx
+*.p12
+
+# Provider credentials
+provider-credentials.json
+api-keys.json
+credentials.json
+
+# ==========================================================
+# FORGECORE LOCAL APPLICATION STATE
+# ==========================================================
+
+.forgecore-state/*
+!.forgecore-state/README.md
+
+# Runtime databases
+*.db-shm
+*.db-wal
+*.sqlite3
+
+# Runtime outputs
+logs/
+downloads/
+installations/
+rollback/
+runtime/
+temp/
+
+# IDE and operating-system files
+.vscode/settings.local.json
+.idea/
+
