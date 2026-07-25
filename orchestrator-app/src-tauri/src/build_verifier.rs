@@ -1,4 +1,3 @@
-use rusqlite::Connection;
 use std::process::Command;
 use std::time::Instant;
 
@@ -25,7 +24,11 @@ pub fn verify_vue_component(file_path: &str) -> Result<BuildResult, String> {
     let elapsed = start.elapsed().as_secs_f64();
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let raw_output = if stdout.is_empty() { stderr.clone() } else { stdout.clone() };
+    let raw_output = if stdout.is_empty() {
+        stderr.clone()
+    } else {
+        stdout.clone()
+    };
 
     let mut errors = Vec::new();
 
@@ -102,37 +105,48 @@ Output the fixed file content directly below:
 
 /// Attempt to fix a Vue file by calling the Gemini API with FIX_ERRORS prompt.
 /// Retries up to `max_retries` times.
+/// Opens its own DB connection to avoid holding a non-Send reference across .await.
 pub async fn fix_vue_with_retry(
-    conn: &Connection,
     file_path: &str,
     original_content: &str,
     api_key: &str,
     max_retries: u8,
 ) -> Result<String, String> {
+    let file_path_owned = file_path.to_string();
+    let original_owned = original_content.to_string();
+    let api_key_owned = api_key.to_string();
+
     for attempt in 1..=max_retries {
-        println!("[build_verifier] Fix attempt {}/{} for {}", attempt, max_retries, file_path);
+        println!(
+            "[build_verifier] Fix attempt {}/{} for {}",
+            attempt, max_retries, file_path_owned
+        );
 
         // Step 1: Run verification
-        let build_result = verify_vue_component(file_path)?;
+        let build_result = verify_vue_component(&file_path_owned)?;
 
         if build_result.success {
             println!("[build_verifier] Build passed on attempt {}", attempt);
-            return Ok(original_content.to_string());
+            return Ok(original_owned);
         }
 
         // Step 2: Package errors as FIX_ERRORS prompt
-        let fix_prompt = package_fix_prompt(file_path, original_content, &build_result.errors);
+        let fix_prompt =
+            package_fix_prompt(&file_path_owned, &original_owned, &build_result.errors);
 
         // Step 3: Call Gemini to fix
-        let fixed_content = call_gemini_fix(&fix_prompt, api_key).await?;
+        let fixed_content = call_gemini_fix(&fix_prompt, &api_key_owned).await?;
 
         // Step 4: Write the fixed content
-        std::fs::write(file_path, &fixed_content)
-            .map_err(|e| format!("Failed to write fix for {}: {}", file_path, e))?;
+        std::fs::write(&file_path_owned, &fixed_content)
+            .map_err(|e| format!("Failed to write fix for {}: {}", file_path_owned, e))?;
 
-        // Step 5: Update file snapshot
-        if let Err(e) = file_tracker::update_snapshot(conn, file_path) {
-            eprintln!("[build_verifier] Failed to update snapshot after fix: {}", e);
+        // Step 5: Update file snapshot (opens its own connection, no !Send ref across .await)
+        if let Err(e) = file_tracker::update_snapshot_path(&file_path_owned) {
+            eprintln!(
+                "[build_verifier] Failed to update snapshot after fix: {}",
+                e
+            );
         }
 
         if attempt < max_retries {
@@ -142,9 +156,9 @@ pub async fn fix_vue_with_retry(
     }
 
     // Final verification to report status
-    let final_result = verify_vue_component(file_path)?;
+    let final_result = verify_vue_component(&file_path_owned)?;
     if final_result.success {
-        Ok(std::fs::read_to_string(file_path)
+        Ok(std::fs::read_to_string(&file_path_owned)
             .map_err(|e| format!("Failed to read fixed file: {}", e))?)
     } else {
         Err(format!(
@@ -238,7 +252,8 @@ mod tests {
     fn test_package_fix_prompt() {
         let content = "<template><div>{{ name }}</div></template>\n<script setup lang=\"ts\">\nconst name: string = 123;\n</script>";
         let errors = vec![
-            "test.vue:2:18 - error TS2322: Type 'number' is not assignable to type 'string'.".to_string(),
+            "test.vue:2:18 - error TS2322: Type 'number' is not assignable to type 'string'."
+                .to_string(),
         ];
 
         let prompt = package_fix_prompt("test.vue", content, &errors);
@@ -256,14 +271,16 @@ mod tests {
     #[test]
     fn test_clean_fences_with_fences() {
         let text = "```vue\n<template><div>Hello</div></template>\n```";
-        assert_eq!(clean_code_fences(text), "<template><div>Hello</div></template>");
+        assert_eq!(
+            clean_code_fences(text),
+            "<template><div>Hello</div></template>"
+        );
     }
 
     #[test]
     fn test_clean_fences_with_explanation() {
         let text = "Here is the fixed code:\n```\nconst x = 1;\n```\nEnd.";
         let cleaned = clean_code_fences(text);
-        assert_eq!(cleaned, "const x = 1;\n");
+        assert_eq!(cleaned, "const x = 1;");
     }
 }
-

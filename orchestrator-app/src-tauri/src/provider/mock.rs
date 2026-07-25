@@ -1,8 +1,8 @@
 use crate::provider::error::{ErrorCategory, ProviderError};
 use crate::provider::types::*;
 use async_trait::async_trait;
-use tokio::sync::mpsc;
 use std::time::Instant;
+use tokio::sync::mpsc;
 
 pub struct MockProvider {
     id: String,
@@ -113,12 +113,13 @@ impl AiProvider for MockProvider {
         request: AgentRequest,
         sender: AgentEventSender,
     ) -> Result<(), ProviderError> {
+        let agent_msg = format!("agent '{}'", request.agent_id);
         let chunks = vec![
-            "Mock streaming ",
-            "response for ",
-            &format!("agent '{}'", request.agent_id),
-            ". Chunked ",
-            "output.",
+            "Mock streaming ".to_string(),
+            "response for ".to_string(),
+            agent_msg,
+            ". Chunked ".to_string(),
+            "output.".to_string(),
         ];
 
         for chunk in chunks {
@@ -169,4 +170,3 @@ fn chrono_or_default() -> String {
         .as_secs()
         .to_string()
 }
-

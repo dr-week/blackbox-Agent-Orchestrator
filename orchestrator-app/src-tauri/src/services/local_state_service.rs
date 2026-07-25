@@ -23,9 +23,7 @@ pub enum LocalStateError {
     #[error("local state contains invalid JSON: {0}")]
     InvalidJson(#[source] serde_json::Error),
 
-    #[error(
-        "local state schema {found} is newer than the supported schema {supported}"
-    )]
+    #[error("local state schema {found} is newer than the supported schema {supported}")]
     UnsupportedSchema { found: u32, supported: u32 },
 }
 
@@ -83,12 +81,8 @@ impl LocalStateService {
         &self.state_file
     }
 
-    pub fn load_or_initialize(
-        &self,
-        app_version: &str,
-    ) -> Result<StartupStatus, LocalStateError> {
-        fs::create_dir_all(&self.state_directory)
-            .map_err(LocalStateError::CreateDirectory)?;
+    pub fn load_or_initialize(&self, app_version: &str) -> Result<StartupStatus, LocalStateError> {
+        fs::create_dir_all(&self.state_directory).map_err(LocalStateError::CreateDirectory)?;
 
         let mut state = if self.state_file.exists() {
             self.load()?
@@ -124,9 +118,7 @@ impl LocalStateService {
         })
     }
 
-    pub fn mark_onboarding_complete(
-        &self,
-    ) -> Result<LocalAppState, LocalStateError> {
+    pub fn mark_onboarding_complete(&self) -> Result<LocalAppState, LocalStateError> {
         let mut state = self.load()?;
         state.onboarding_completed = true;
         self.save(&state)?;
@@ -141,25 +133,21 @@ impl LocalStateService {
     }
 
     pub fn load(&self) -> Result<LocalAppState, LocalStateError> {
-        let content =
-            fs::read_to_string(&self.state_file).map_err(LocalStateError::Read)?;
+        let content = fs::read_to_string(&self.state_file).map_err(LocalStateError::Read)?;
 
         serde_json::from_str(&content).map_err(LocalStateError::InvalidJson)
     }
 
     pub fn save(&self, state: &LocalAppState) -> Result<(), LocalStateError> {
-        fs::create_dir_all(&self.state_directory)
-            .map_err(LocalStateError::CreateDirectory)?;
+        fs::create_dir_all(&self.state_directory).map_err(LocalStateError::CreateDirectory)?;
 
         let temporary_file = self.state_file.with_extension("json.tmp");
 
-        let json = serde_json::to_string_pretty(state)
-            .map_err(LocalStateError::InvalidJson)?;
+        let json = serde_json::to_string_pretty(state).map_err(LocalStateError::InvalidJson)?;
 
         fs::write(&temporary_file, json).map_err(LocalStateError::Write)?;
 
-        fs::rename(&temporary_file, &self.state_file)
-            .map_err(LocalStateError::Write)?;
+        fs::rename(&temporary_file, &self.state_file).map_err(LocalStateError::Write)?;
 
         Ok(())
     }
@@ -250,4 +238,3 @@ mod tests {
         assert!(second_start.recovered_from_unclean_shutdown);
     }
 }
-

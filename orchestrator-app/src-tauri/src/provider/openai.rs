@@ -16,7 +16,11 @@ pub struct OpenAIProvider {
 }
 
 impl OpenAIProvider {
-    pub fn new(id: impl Into<String>, api_key: impl Into<String>, model: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        api_key: impl Into<String>,
+        model: impl Into<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             api_key: api_key.into(),
@@ -151,10 +155,9 @@ impl AiProvider for OpenAIProvider {
         match result {
             Ok(Ok(resp)) => {
                 let status = resp.status();
-                let body: serde_json::Value = resp
-                    .json()
-                    .await
-                    .map_err(|e| ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e)))?;
+                let body: serde_json::Value = resp.json().await.map_err(|e| {
+                    ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e))
+                })?;
 
                 if !status.is_success() {
                     let err_msg = body["error"]["message"]
@@ -167,14 +170,18 @@ impl AiProvider for OpenAIProvider {
                         500..=599 => ErrorCategory::ProviderUnavailable,
                         _ => ErrorCategory::InvalidRequest,
                     };
-                    return Err(ProviderError::new(&self.id, category, err_msg).with_status(status.as_u16()));
+                    return Err(ProviderError::new(&self.id, category, err_msg)
+                        .with_status(status.as_u16()));
                 }
 
                 let choice = &body["choices"][0];
                 let message = &choice["message"];
                 let content = message["content"].as_str().unwrap_or("").to_string();
 
-                let finish_reason = choice["finish_reason"].as_str().unwrap_or("stop").to_string();
+                let finish_reason = choice["finish_reason"]
+                    .as_str()
+                    .unwrap_or("stop")
+                    .to_string();
 
                 let usage = body["usage"].as_object().map(|u| TokenUsage {
                     prompt_tokens: u["prompt_tokens"].as_u64().unwrap_or(0) as u32,
@@ -340,4 +347,3 @@ fn chrono_or_default() -> String {
         .as_secs()
         .to_string()
 }
-

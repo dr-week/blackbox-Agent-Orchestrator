@@ -33,8 +33,8 @@ pub fn encrypt(plaintext: &str, encoded_key: &str) -> Result<String, String> {
         .try_into()
         .map_err(|_| "Key must be 32 bytes".to_string())?;
 
-    use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
     use aes_gcm::aead::Aead;
+    use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
 
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key_arr));
 
@@ -62,8 +62,8 @@ pub fn decrypt(encrypted: &str, encoded_key: &str) -> Result<Zeroizing<String>, 
         .try_into()
         .map_err(|_| "Key must be 32 bytes".to_string())?;
 
-    use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
     use aes_gcm::aead::Aead;
+    use aes_gcm::{Aes256Gcm, Key, KeyInit, Nonce};
 
     let cipher = Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(&key_arr));
 
@@ -126,4 +126,3 @@ mod tests {
         assert_ne!(enc1, enc2, "Encrypted values should differ due to nonce");
     }
 }
-

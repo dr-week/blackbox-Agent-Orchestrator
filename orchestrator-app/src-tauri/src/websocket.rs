@@ -1,6 +1,6 @@
 use futures_util::{SinkExt, StreamExt};
-use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 use tokio::time::{timeout, Duration};
+use tokio_tungstenite::{connect_async, tungstenite::protocol::Message};
 
 /// Send a message over WebSocket and wait for a response
 pub async fn send_and_receive(url: &str, payload: &str) -> Result<String, String> {
@@ -45,4 +45,3 @@ pub async fn send_and_receive(url: &str, payload: &str) -> Result<String, String
 
     response
 }
-

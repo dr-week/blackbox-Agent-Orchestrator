@@ -1,4 +1,4 @@
-use md5::{Md5, Digest};
+use md5::{Digest, Md5};
 use regex::Regex;
 use rusqlite::Connection;
 use std::fs;
@@ -19,8 +19,8 @@ pub struct FileHashCheckResult {
 
 /// Compute MD5 hash of a file's contents.
 pub fn compute_file_hash(file_path: &str) -> Result<String, String> {
-    let contents = fs::read(file_path)
-        .map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
+    let contents =
+        fs::read(file_path).map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
     let mut hasher = Md5::new();
     hasher.update(&contents);
     let hash = format!("{:x}", hasher.finalize());
@@ -35,7 +35,8 @@ pub fn compute_ast_summary(file_path: &str) -> Result<String, String> {
         .map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
 
     let path = Path::new(file_path);
-    let ext = path.extension()
+    let ext = path
+        .extension()
         .and_then(|e| e.to_str())
         .unwrap_or("")
         .to_lowercase();
@@ -61,18 +62,15 @@ pub fn compute_ast_summary(file_path: &str) -> Result<String, String> {
 /// Scan a directory recursively for .vue and .rs files and return their paths.
 pub fn scan_source_files(root_dir: &str) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
-    for entry in WalkDir::new(root_dir)
-        .into_iter()
-        .filter_entry(|e| {
-            // Skip hidden dirs and node_modules/target
-            let name = e.file_name().to_str().unwrap_or("");
-            !name.starts_with('.')
-                && name != "node_modules"
-                && name != "target"
-                && name != "dist"
-                && name != ".git"
-        })
-    {
+    for entry in WalkDir::new(root_dir).into_iter().filter_entry(|e| {
+        // Skip hidden dirs and node_modules/target
+        let name = e.file_name().to_str().unwrap_or("");
+        !name.starts_with('.')
+            && name != "node_modules"
+            && name != "target"
+            && name != "dist"
+            && name != ".git"
+    }) {
         let entry = entry.map_err(|e| format!("WalkDir error: {}", e))?;
         if entry.file_type().is_file() {
             if let Some(ext) = entry.path().extension() {
@@ -93,7 +91,10 @@ pub fn scan_source_files(root_dir: &str) -> Result<Vec<String>, String> {
 }
 
 /// Check all tracked files for hash changes. Returns a list of files that have changed.
-pub fn check_all_file_hashes(conn: &Connection, workspace_root: &str) -> Result<Vec<FileHashCheckResult>, String> {
+pub fn check_all_file_hashes(
+    conn: &Connection,
+    workspace_root: &str,
+) -> Result<Vec<FileHashCheckResult>, String> {
     let source_files = scan_source_files(workspace_root)?;
     let mut results = Vec::new();
 
@@ -140,6 +141,17 @@ pub fn update_snapshot(conn: &Connection, file_path: &str) -> Result<(), String>
         .map_err(|e| format!("Failed to update snapshot: {}", e))
 }
 
+/// Update the DB snapshot for a file by opening its own DB connection.
+/// Useful when called from async contexts that cannot hold a !Send connection across .await.
+pub fn update_snapshot_path(file_path: &str) -> Result<(), String> {
+    let conn =
+        db::init_db().map_err(|e| format!("Failed to open DB for snapshot update: {}", e))?;
+    let hash = compute_file_hash(file_path)?;
+    let summary = compute_ast_summary(file_path)?;
+    db::upsert_file_snapshot(&conn, file_path, &hash, &summary)
+        .map_err(|e| format!("Failed to update snapshot: {}", e))
+}
+
 // ── Vue File Summarizer ──────────────────────────────────────────
 
 fn summarize_vue(content: &str) -> Result<String, String> {
@@ -161,7 +173,8 @@ fn summarize_vue(content: &str) -> Result<String, String> {
             (has_v_if, "v-if"),
             (has_v_model, "v-model"),
         ];
-        let active_dirs: Vec<&str> = directives.iter()
+        let active_dirs: Vec<&str> = directives
+            .iter()
             .filter(|(active, _)| *active)
             .map(|(_, name)| *name)
             .collect();
@@ -182,9 +195,10 @@ fn summarize_vue(content: &str) -> Result<String, String> {
         let line_count = script_content.lines().count();
 
         // Extract import statements
-        let import_re = Regex::new(r"(?m)^\s*import\s+.*$")
-            .map_err(|e| format!("Regex error: {}", e))?;
-        let imports: Vec<&str> = import_re.find_iter(script_content)
+        let import_re =
+            Regex::new(r"(?m)^\s*import\s+.*$").map_err(|e| format!("Regex error: {}", e))?;
+        let imports: Vec<&str> = import_re
+            .find_iter(script_content)
             .map(|m| m.as_str().trim())
             .collect();
 
@@ -196,7 +210,8 @@ fn summarize_vue(content: &str) -> Result<String, String> {
         let has_computed = script_content.contains("computed(");
         let has_watch = script_content.contains("watch(");
         let has_on_mounted = script_content.contains("onMounted");
-        let has_async = script_content.contains("async function") || script_content.contains("async (");
+        let has_async =
+            script_content.contains("async function") || script_content.contains("async (");
 
         let features = vec![
             (has_props, "defineProps"),
@@ -208,7 +223,8 @@ fn summarize_vue(content: &str) -> Result<String, String> {
             (has_on_mounted, "onMounted"),
             (has_async, "async"),
         ];
-        let active_features: Vec<&str> = features.iter()
+        let active_features: Vec<&str> = features
+            .iter()
             .filter(|(active, _)| *active)
             .map(|(_, name)| *name)
             .collect();
@@ -222,16 +238,13 @@ fn summarize_vue(content: &str) -> Result<String, String> {
     }
 
     // Extract <style> section
-    let style_re = Regex::new(r"(?si)<style[^>]*>(.*?)</style>")
-        .map_err(|e| format!("Regex error: {}", e))?;
+    let style_re =
+        Regex::new(r"(?si)<style[^>]*>(.*?)</style>").map_err(|e| format!("Regex error: {}", e))?;
     if let Some(cap) = style_re.captures(content) {
         let style_content = cap.get(1).map(|m| m.as_str()).unwrap_or("");
         let line_count = style_content.lines().count();
         let is_scoped = content.contains("scoped");
-        parts.push(format!(
-            "Style: {} lines, scoped={}",
-            line_count, is_scoped
-        ));
+        parts.push(format!("Style: {} lines, scoped={}", line_count, is_scoped));
     }
 
     parts.push(format!("Total lines: {}", content.lines().count()));
@@ -247,9 +260,11 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     let line_count = content.lines().count();
 
     // Extract fn signatures
-    let fn_re = Regex::new(r"(?m)^\s*(pub\s+)?(async\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(->\s*([^{]+))?")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let fns: Vec<String> = fn_re.captures_iter(content)
+    let fn_re =
+        Regex::new(r"(?m)^\s*(pub\s+)?(async\s+)?fn\s+(\w+)\s*\(([^)]*)\)\s*(->\s*([^{]+))?")
+            .map_err(|e| format!("Regex error: {}", e))?;
+    let fns: Vec<String> = fn_re
+        .captures_iter(content)
         .map(|cap| {
             let name = cap.get(3).map(|m| m.as_str()).unwrap_or("unknown");
             let params = cap.get(4).map(|m| m.as_str()).unwrap_or("");
@@ -271,7 +286,8 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     // Extract struct definitions
     let struct_re = Regex::new(r"(?m)^\s*(pub\s+)?struct\s+(\w+)")
         .map_err(|e| format!("Regex error: {}", e))?;
-    let structs: Vec<&str> = struct_re.captures_iter(content)
+    let structs: Vec<&str> = struct_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(2).map(|m| m.as_str()))
         .collect();
     if !structs.is_empty() {
@@ -279,9 +295,10 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     }
 
     // Extract enum definitions
-    let enum_re = Regex::new(r"(?m)^\s*(pub\s+)?enum\s+(\w+)")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let enums: Vec<&str> = enum_re.captures_iter(content)
+    let enum_re =
+        Regex::new(r"(?m)^\s*(pub\s+)?enum\s+(\w+)").map_err(|e| format!("Regex error: {}", e))?;
+    let enums: Vec<&str> = enum_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(2).map(|m| m.as_str()))
         .collect();
     if !enums.is_empty() {
@@ -291,7 +308,8 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     // Extract impl blocks
     let impl_re = Regex::new(r"(?m)^\s*(pub\s+)?(unsafe\s+)?impl(\s+<[^>]*>)?\s+(\w+)")
         .map_err(|e| format!("Regex error: {}", e))?;
-    let impls: Vec<&str> = impl_re.captures_iter(content)
+    let impls: Vec<&str> = impl_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(4).map(|m| m.as_str()))
         .collect();
     if !impls.is_empty() {
@@ -299,19 +317,25 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     }
 
     // Extract use statements
-    let use_re = Regex::new(r"(?m)^\s*use\s+([^;]+);")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let uses: Vec<&str> = use_re.captures_iter(content)
+    let use_re =
+        Regex::new(r"(?m)^\s*use\s+([^;]+);").map_err(|e| format!("Regex error: {}", e))?;
+    let uses: Vec<&str> = use_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(1).map(|m| m.as_str()))
         .collect();
     if !uses.is_empty() {
-        parts.push(format!("Uses ({}): {}...", uses.len(), uses[..uses.len().min(5)].join(", ")));
+        parts.push(format!(
+            "Uses ({}): {}...",
+            uses.len(),
+            uses[..uses.len().min(5)].join(", ")
+        ));
     }
 
     // Extract mod declarations
-    let mod_re = Regex::new(r"(?m)^\s*(pub\s+)?mod\s+(\w+)")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let mods: Vec<&str> = mod_re.captures_iter(content)
+    let mod_re =
+        Regex::new(r"(?m)^\s*(pub\s+)?mod\s+(\w+)").map_err(|e| format!("Regex error: {}", e))?;
+    let mods: Vec<&str> = mod_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(2).map(|m| m.as_str()))
         .collect();
     if !mods.is_empty() {
@@ -319,13 +343,15 @@ fn summarize_rust(content: &str) -> Result<String, String> {
     }
 
     // Extract derive macros on types
-    let derive_re = Regex::new(r"#\[derive\(([^)]+)\)\]")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let derives: Vec<&str> = derive_re.captures_iter(content)
+    let derive_re =
+        Regex::new(r"#\[derive\(([^)]+)\)\]").map_err(|e| format!("Regex error: {}", e))?;
+    let derives: Vec<&str> = derive_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(1).map(|m| m.as_str()))
         .collect();
     if !derives.is_empty() {
-        let all_derives: Vec<&str> = derives.iter()
+        let all_derives: Vec<&str> = derives
+            .iter()
             .flat_map(|d| d.split(',').map(|s| s.trim()))
             .collect();
         parts.push(format!("Derives: {}", all_derives.join(", ")));
@@ -345,7 +371,8 @@ fn summarize_typescript(content: &str) -> Result<String, String> {
     // Extract function/arrow function declarations
     let fn_re = Regex::new(r"(?m)^\s*(export\s+)?(async\s+)?function\s+(\w+)\s*\([^)]*\)")
         .map_err(|e| format!("Regex error: {}", e))?;
-    let fns: Vec<&str> = fn_re.captures_iter(content)
+    let fns: Vec<&str> = fn_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(3).map(|m| m.as_str()))
         .collect();
     if !fns.is_empty() {
@@ -353,9 +380,12 @@ fn summarize_typescript(content: &str) -> Result<String, String> {
     }
 
     // Extract export declarations
-    let export_re = Regex::new(r"(?m)^\s*export\s+(default\s+)?(const|let|var|function|class|interface|type)\s+(\w+)")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let exports: Vec<&str> = export_re.captures_iter(content)
+    let export_re = Regex::new(
+        r"(?m)^\s*export\s+(default\s+)?(const|let|var|function|class|interface|type)\s+(\w+)",
+    )
+    .map_err(|e| format!("Regex error: {}", e))?;
+    let exports: Vec<&str> = export_re
+        .captures_iter(content)
         .filter_map(|cap| cap.get(3).map(|m| m.as_str()))
         .collect();
     if !exports.is_empty() {
@@ -363,9 +393,10 @@ fn summarize_typescript(content: &str) -> Result<String, String> {
     }
 
     // Extract import statements
-    let import_re = Regex::new(r"(?m)^\s*import\s+.*$")
-        .map_err(|e| format!("Regex error: {}", e))?;
-    let imports: Vec<&str> = import_re.find_iter(content)
+    let import_re =
+        Regex::new(r"(?m)^\s*import\s+.*$").map_err(|e| format!("Regex error: {}", e))?;
+    let imports: Vec<&str> = import_re
+        .find_iter(content)
         .map(|m| m.as_str().trim())
         .collect();
     parts.push(format!("Imports ({})", imports.len()));
@@ -414,4 +445,3 @@ fn do_thing(x: i32) -> bool {
         assert!(summary.contains("MyStruct"));
     }
 }
-

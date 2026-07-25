@@ -16,7 +16,11 @@ pub struct GeminiProvider {
 }
 
 impl GeminiProvider {
-    pub fn new(id: impl Into<String>, api_key: impl Into<String>, model: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        api_key: impl Into<String>,
+        model: impl Into<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             api_key: api_key.into(),
@@ -42,7 +46,11 @@ impl GeminiProvider {
     }
 
     fn generate_url(&self, streaming: bool) -> String {
-        let action = if streaming { "streamGenerateContent" } else { "generateContent" };
+        let action = if streaming {
+            "streamGenerateContent"
+        } else {
+            "generateContent"
+        };
         format!(
             "{}/models/{}:{}?key={}",
             self.base_url, self.model, action, self.api_key
@@ -142,10 +150,9 @@ impl AiProvider for GeminiProvider {
         match result {
             Ok(Ok(resp)) => {
                 let status = resp.status();
-                let body: serde_json::Value = resp
-                    .json()
-                    .await
-                    .map_err(|e| ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e)))?;
+                let body: serde_json::Value = resp.json().await.map_err(|e| {
+                    ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e))
+                })?;
 
                 if !status.is_success() {
                     let err_msg = body["error"]["message"]
@@ -158,7 +165,8 @@ impl AiProvider for GeminiProvider {
                         500..=599 => ErrorCategory::ProviderUnavailable,
                         _ => ErrorCategory::InvalidRequest,
                     };
-                    return Err(ProviderError::new(&self.id, category, err_msg).with_status(status.as_u16()));
+                    return Err(ProviderError::new(&self.id, category, err_msg)
+                        .with_status(status.as_u16()));
                 }
 
                 let candidate = &body["candidates"][0];
@@ -253,7 +261,9 @@ impl AiProvider for GeminiProvider {
                             break;
                         }
                         if let Ok(val) = serde_json::from_str::<serde_json::Value>(data) {
-                            if let Some(text_chunk) = val["candidates"][0]["content"]["parts"][0]["text"].as_str() {
+                            if let Some(text_chunk) =
+                                val["candidates"][0]["content"]["parts"][0]["text"].as_str()
+                            {
                                 let _ = sender
                                     .send(AgentEvent {
                                         agent_id: request.agent_id.clone(),
@@ -331,4 +341,3 @@ fn chrono_or_default() -> String {
         .as_secs()
         .to_string()
 }
-

@@ -1,4 +1,3 @@
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::sync::Arc;
 use tokio::sync::Mutex;
@@ -39,6 +38,25 @@ pub async fn set_stitch_key(
     Ok(())
 }
 
+/// Generate a Liquid Glass UI layout using Stitch.
+/// This is a placeholder that returns a simple HTML layout structure.
+pub async fn generate_ui_with_stitch(prompt: &str) -> Result<String, String> {
+    Ok(format!(
+        r#"<div class="p-6 font-sans text-white bg-[#05040a] min-h-screen">
+  <div class="max-w-4xl mx-auto">
+    <div class="glass-panel rounded-2xl border border-white/10 bg-[#0b0914]/95 p-6 backdrop-blur-xl">
+      <h2 class="text-xl font-bold text-white mb-4">AI Sandwich Orchestrator</h2>
+      <p class="text-sm text-white/60">Generating UI for: {}</p>
+      <div class="mt-4 h-2 w-full rounded-full bg-white/5 overflow-hidden">
+        <div class="h-full w-1/3 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 animate-pulse" />
+      </div>
+    </div>
+  </div>
+</div>"#,
+        prompt
+    ))
+}
+
 /// Full pipeline: generate plan via Gemini, format as unified diff,
 /// then dispatch the execution payload over WebSocket to the VS Code Bridge.
 #[tauri::command]
@@ -55,7 +73,10 @@ pub async fn dispatch_plan_to_blackbox(
     };
 
     // ── 1. Send Prompt to Gemini API for plan generation ────────────
-    println!("[stitch] Generating plan via Gemini for prompt: {}", &prompt[..prompt.len().min(80)]);
+    println!(
+        "[stitch] Generating plan via Gemini for prompt: {}",
+        &prompt[..prompt.len().min(80)]
+    );
 
     let client = reqwest::Client::new();
     let url = format!(
@@ -124,4 +145,3 @@ pub async fn dispatch_plan_to_blackbox(
         Err(e) => Err(format!("[stitch] WebSocket dispatch failed: {}", e)),
     }
 }
-

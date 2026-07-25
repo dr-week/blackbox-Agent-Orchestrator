@@ -15,7 +15,11 @@ pub struct OllamaProvider {
 }
 
 impl OllamaProvider {
-    pub fn new(id: impl Into<String>, base_url: impl Into<String>, model: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        base_url: impl Into<String>,
+        model: impl Into<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             base_url: base_url.into().trim_end_matches('/').to_string(),
@@ -52,7 +56,10 @@ impl AiProvider for OllamaProvider {
                 let (status, message) = if resp.status().is_success() {
                     let body: serde_json::Value = resp.json().await.unwrap_or_default();
                     let models = body["models"].as_array().map(|a| a.len()).unwrap_or(0);
-                    (HealthStatus::Healthy, format!("{} models available", models))
+                    (
+                        HealthStatus::Healthy,
+                        format!("{} models available", models),
+                    )
                 } else {
                     (HealthStatus::Unhealthy, format!("HTTP {}", resp.status()))
                 };
@@ -109,10 +116,9 @@ impl AiProvider for OllamaProvider {
         match result {
             Ok(Ok(resp)) => {
                 let status = resp.status();
-                let body: serde_json::Value = resp
-                    .json()
-                    .await
-                    .map_err(|e| ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e)))?;
+                let body: serde_json::Value = resp.json().await.map_err(|e| {
+                    ProviderError::new(&self.id, ErrorCategory::Parse, format!("JSON parse: {}", e))
+                })?;
 
                 if !status.is_success() {
                     return Err(ProviderError::new(
@@ -286,4 +292,3 @@ fn chrono_or_default() -> String {
         .as_secs()
         .to_string()
 }
-

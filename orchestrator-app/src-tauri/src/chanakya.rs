@@ -61,8 +61,12 @@ fn session_path() -> PathBuf {
 /// Read the local agent profile from disk.
 pub fn read_profile() -> Result<AgentProfile, String> {
     let path = profile_path();
-    let content = fs::read_to_string(&path)
-        .map_err(|e| format!("HALT: AGENT IDENTITY NOT CONFIGURED\nFailed to read profile at {:?}: {}", path, e))?;
+    let content = fs::read_to_string(&path).map_err(|e| {
+        format!(
+            "HALT: AGENT IDENTITY NOT CONFIGURED\nFailed to read profile at {:?}: {}",
+            path, e
+        )
+    })?;
     let profile: AgentProfile = serde_json::from_str(&content)
         .map_err(|e| format!("HALT: CORRUPTED PROFILE\nFailed to parse profile: {}", e))?;
     Ok(profile)
@@ -78,8 +82,7 @@ pub fn write_profile(profile: &AgentProfile) -> Result<(), String> {
     }
     let content = serde_json::to_string_pretty(profile)
         .map_err(|e| format!("Failed to serialize profile: {}", e))?;
-    fs::write(&path, content)
-        .map_err(|e| format!("Failed to write profile: {}", e))?;
+    fs::write(&path, content).map_err(|e| format!("Failed to write profile: {}", e))?;
     Ok(())
 }
 
@@ -89,10 +92,10 @@ pub fn read_session_state() -> Result<Option<SessionState>, String> {
     if !path.exists() {
         return Ok(None);
     }
-    let content = fs::read_to_string(&path)
-        .map_err(|e| format!("Failed to read session: {}", e))?;
-    let session: SessionState = serde_json::from_str(&content)
-        .map_err(|e| format!("Failed to parse session: {}", e))?;
+    let content =
+        fs::read_to_string(&path).map_err(|e| format!("Failed to read session: {}", e))?;
+    let session: SessionState =
+        serde_json::from_str(&content).map_err(|e| format!("Failed to parse session: {}", e))?;
     Ok(Some(session))
 }
 
@@ -105,8 +108,7 @@ pub fn write_session_state(session: &SessionState) -> Result<(), String> {
     }
     let content = serde_json::to_string_pretty(session)
         .map_err(|e| format!("Failed to serialize session: {}", e))?;
-    fs::write(&path, content)
-        .map_err(|e| format!("Failed to write session: {}", e))?;
+    fs::write(&path, content).map_err(|e| format!("Failed to write session: {}", e))?;
     Ok(())
 }
 
@@ -114,8 +116,7 @@ pub fn write_session_state(session: &SessionState) -> Result<(), String> {
 pub fn clear_session() -> Result<(), String> {
     let path = session_path();
     if path.exists() {
-        fs::remove_file(&path)
-            .map_err(|e| format!("Failed to remove session: {}", e))?;
+        fs::remove_file(&path).map_err(|e| format!("Failed to remove session: {}", e))?;
     }
     Ok(())
 }
@@ -125,9 +126,7 @@ pub fn clear_session() -> Result<(), String> {
 /// `chanakya whoami` — Display current identity.
 /// Reads local profile, validates against DB + session, prints status.
 #[tauri::command]
-pub fn chanakya_whoami(
-    db_state: State<'_, crate::DbState>,
-) -> Result<String, String> {
+pub fn chanakya_whoami(db_state: State<'_, crate::DbState>) -> Result<String, String> {
     // Step 1: Read local profile
     let profile = match read_profile() {
         Ok(p) => p,
@@ -135,11 +134,13 @@ pub fn chanakya_whoami(
     };
 
     // Step 2: Validate agent exists in DB
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
-    let db_agent = db::get_agent(&conn, &profile.agent_id)
-        .map_err(|e| format!("Database error: {}", e))?;
+    let db_agent =
+        db::get_agent(&conn, &profile.agent_id).map_err(|e| format!("Database error: {}", e))?;
 
     let agent_info = match db_agent {
         Some(agent) => {
@@ -202,16 +203,22 @@ pub fn chanakya_agent_login(
     db_state: State<'_, crate::DbState>,
     agent_id: String,
 ) -> Result<String, String> {
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     // Step 1: Verify agent exists and is ACTIVE
-    let agent = match db::get_agent(&conn, &agent_id)
-        .map_err(|e| format!("Database error: {}", e))?
-    {
-        Some(a) => a,
-        None => return Ok(format!("HALT: UNKNOWN CONTRIBUTOR\nNo agent registered with ID '{}'.", agent_id)),
-    };
+    let agent =
+        match db::get_agent(&conn, &agent_id).map_err(|e| format!("Database error: {}", e))? {
+            Some(a) => a,
+            None => {
+                return Ok(format!(
+                    "HALT: UNKNOWN CONTRIBUTOR\nNo agent registered with ID '{}'.",
+                    agent_id
+                ))
+            }
+        };
 
     if agent.status != "ACTIVE" {
         return Ok(format!(
@@ -262,8 +269,7 @@ pub fn chanakya_agent_login(
         status: "ACTIVE".to_string(),
     };
 
-    db::create_session(&conn, &session)
-        .map_err(|e| format!("Failed to create session: {}", e))?;
+    db::create_session(&conn, &session).map_err(|e| format!("Failed to create session: {}", e))?;
 
     // Step 4: Write session state locally
     let session_state = SessionState {
@@ -293,12 +299,14 @@ pub fn chanakya_agent_register(
     role: String,
     model: String,
 ) -> Result<String, String> {
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     // Check if agent already exists
-    if let Some(existing) = db::get_agent(&conn, &agent_id)
-        .map_err(|e| format!("Database error: {}", e))?
+    if let Some(existing) =
+        db::get_agent(&conn, &agent_id).map_err(|e| format!("Database error: {}", e))?
     {
         return Ok(format!(
             "HALT: AGENT ALREADY EXISTS\nAgent '{}' ({}) is already registered as '{}'.",
@@ -321,8 +329,7 @@ pub fn chanakya_agent_register(
         created_at: now_str,
     };
 
-    db::register_agent(&conn, &agent)
-        .map_err(|e| format!("Failed to register agent: {}", e))?;
+    db::register_agent(&conn, &agent).map_err(|e| format!("Failed to register agent: {}", e))?;
 
     Ok(format!(
         "AGENT REGISTERED SUCCESSFULLY\nAgent ID: {}\nDisplay Name: {}\nRole: {}\nModel: {}\nStatus: ACTIVE\nCreated at: {}",
@@ -332,14 +339,13 @@ pub fn chanakya_agent_register(
 
 /// `chanakya agent list` — List all registered agents.
 #[tauri::command]
-pub fn chanakya_agent_list(
-    db_state: State<'_, crate::DbState>,
-) -> Result<String, String> {
-    let conn = db_state.conn.lock()
+pub fn chanakya_agent_list(db_state: State<'_, crate::DbState>) -> Result<String, String> {
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
-    let agents = db::list_agents(&conn)
-        .map_err(|e| format!("Database error: {}", e))?;
+    let agents = db::list_agents(&conn).map_err(|e| format!("Database error: {}", e))?;
 
     if agents.is_empty() {
         return Ok("No agents registered.".to_string());
@@ -357,22 +363,30 @@ pub fn chanakya_agent_list(
 
 /// `chanakya tasks mine` — Show READY tasks assigned to the current agent.
 #[tauri::command]
-pub fn chanakya_tasks_mine(
-    db_state: State<'_, crate::DbState>,
-) -> Result<String, String> {
+pub fn chanakya_tasks_mine(db_state: State<'_, crate::DbState>) -> Result<String, String> {
     // Step 1: Get current identity
     let profile = read_profile()?;
 
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     // Step 2: Verify agent in DB
     let agent = db::get_agent(&conn, &profile.agent_id)
         .map_err(|e| format!("Database error: {}", e))?
-        .ok_or_else(|| format!("HALT: UNKNOWN CONTRIBUTOR\nAgent '{}' not in database.", profile.agent_id))?;
+        .ok_or_else(|| {
+            format!(
+                "HALT: UNKNOWN CONTRIBUTOR\nAgent '{}' not in database.",
+                profile.agent_id
+            )
+        })?;
 
     if agent.status != "ACTIVE" {
-        return Ok(format!("HALT: CONTRIBUTOR NOT ACTIVE\nAgent '{}' is '{}'.", agent.id, agent.status));
+        return Ok(format!(
+            "HALT: CONTRIBUTOR NOT ACTIVE\nAgent '{}' is '{}'.",
+            agent.id, agent.status
+        ));
     }
 
     // Step 3: Fetch READY tasks
@@ -410,16 +424,26 @@ pub fn chanakya_task_claim(
     // Step 1: Get current identity
     let profile = read_profile()?;
 
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     // Step 2: Verify agent
     let agent = db::get_agent(&conn, &profile.agent_id)
         .map_err(|e| format!("Database error: {}", e))?
-        .ok_or_else(|| format!("HALT: UNKNOWN CONTRIBUTOR\nAgent '{}' not in database.", profile.agent_id))?;
+        .ok_or_else(|| {
+            format!(
+                "HALT: UNKNOWN CONTRIBUTOR\nAgent '{}' not in database.",
+                profile.agent_id
+            )
+        })?;
 
     if agent.status != "ACTIVE" {
-        return Ok(format!("HALT: CONTRIBUTOR NOT ACTIVE\nAgent '{}' is '{}'.", agent.id, agent.status));
+        return Ok(format!(
+            "HALT: CONTRIBUTOR NOT ACTIVE\nAgent '{}' is '{}'.",
+            agent.id, agent.status
+        ));
     }
 
     // Step 3: Get the task
@@ -461,15 +485,15 @@ pub fn chanakya_task_claim(
 
 /// `chanakya agent logout` — Clear local session and mark session as CLOSED in DB.
 #[tauri::command]
-pub fn chanakya_agent_logout(
-    db_state: State<'_, crate::DbState>,
-) -> Result<String, String> {
+pub fn chanakya_agent_logout(db_state: State<'_, crate::DbState>) -> Result<String, String> {
     let profile = match read_profile() {
         Ok(p) => p,
         Err(_) => return Ok("No active profile found. Already logged out.".to_string()),
     };
 
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     let workspace = std::env::current_dir()
@@ -505,7 +529,9 @@ pub fn chanakya_task_heartbeat(
 ) -> Result<String, String> {
     let profile = read_profile()?;
 
-    let conn = db_state.conn.lock()
+    let conn = db_state
+        .conn
+        .lock()
         .map_err(|e| format!("DB lock error: {}", e))?;
 
     let task = db::get_task(&conn, &task_id)
@@ -514,7 +540,8 @@ pub fn chanakya_task_heartbeat(
 
     if task.assigned_agent_id != profile.agent_id {
         return Ok(format!(
-            "HALT: NOT ASSIGNED\nTask '{}' is not assigned to you.", task_id
+            "HALT: NOT ASSIGNED\nTask '{}' is not assigned to you.",
+            task_id
         ));
     }
 
@@ -523,7 +550,7 @@ pub fn chanakya_task_heartbeat(
         .map_err(|e| format!("Database error: {}", e))?;
 
     Ok(format!(
-        "HEARTBEAT ACKNOWLEDGED\nTask: {}\nStatus: {}\nClaim refreshed.", task_id, task.status
+        "HEARTBEAT ACKNOWLEDGED\nTask: {}\nStatus: {}\nClaim refreshed.",
+        task_id, task.status
     ))
 }
-

@@ -299,4 +299,3 @@ pub trait AiProvider: Send + Sync {
     /// Return the provider's capabilities
     fn capabilities(&self) -> ProviderCapabilities;
 }
-

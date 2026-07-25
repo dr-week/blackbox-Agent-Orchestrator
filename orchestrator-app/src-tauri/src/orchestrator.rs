@@ -20,11 +20,16 @@ pub async fn run_pipeline(
     api_key: &str,
 ) -> Result<String, String> {
     // ── Phase 0: Pre-flight file hash check ────────────────────────
-    emit_log(&app_handle, "PRE_FLIGHT", "Checking file hash consistency...")?;
+    emit_log(
+        &app_handle,
+        "PRE_FLIGHT",
+        "Checking file hash consistency...",
+    )?;
 
-    // Try to get DB state for pre-flight check
-    if let Some(db_state) = app_handle.try_state::<crate::DbState>() {
-        if let Ok(conn) = db_state.conn.lock() {
+    // Scope the lock so it's dropped before any .await call
+    let preflight_enhanced_prompt: Option<String> = {
+        app_handle.try_state::<crate::DbState>().and_then(|db_state| {
+            let conn = db_state.conn.lock().ok()?;
             let workspace_root = std::env::current_dir()
                 .unwrap_or_default()
                 .to_string_lossy()
@@ -33,14 +38,9 @@ pub async fn run_pipeline(
             match file_tracker::check_all_file_hashes(&conn, &workspace_root) {
                 Ok(changed_files) => {
                     let changed: Vec<_> = changed_files.iter().filter(|r| r.changed).collect();
-                    if !changed.is_empty() {
-                        emit_log(
-                            &app_handle,
-                            "PRE_FLIGHT",
-                            &format!("{} file(s) changed since last snapshot. Preparing context update...", changed.len()),
-                        )?;
-
-                        // Build context update section to prepend to prompt
+                    if changed.is_empty() {
+                        None
+                    } else {
                         let mut context_section = String::from("\n\n[CONTEXT_UPDATE — File changes detected]\n");
                         for file in &changed {
                             context_section.push_str(&format!(
@@ -50,135 +50,166 @@ pub async fn run_pipeline(
                                 file.current_hash,
                                 file.ast_summary
                             ));
-
-                            // Update snapshot
                             let _ = file_tracker::update_snapshot(&conn, &file.file_path);
                         }
-
-                        // Prepend context update to the user prompt
-                        let enhanced_prompt = format!(
+                        Some(format!(
                             "NOTE: The following files have been modified since the AI last saw them. \
                              Context has been updated accordingly.\n{}\n\nUser Goal: {}",
                             context_section, prompt
-                        );
-
-                        // We'll pass the enhanced prompt to Gemini
-                        emit_log(&app_handle, "PRE_FLIGHT", "Context updated. Proceeding with enhanced prompt.")?;
-
-                        // ── Phase 1: Stitch UI generation ──────────────────
-                        emit_log(&app_handle, "STITCH_CLI", "Generating Liquid Glass UI layout...")?;
-
-                        let html_layout = stitch::generate_ui_with_stitch(prompt).await?;
-
-                        emit_log(
-                            &app_handle,
-                            "STITCH_CLI",
-                            &format!("UI layout generated ({} bytes)", html_layout.len()),
-                        )?;
-
-                        // ── Phase 2: Gemini logic plan (with enhanced context) ──
-                        emit_log(&app_handle, "GEMINI", "Calling Gemini Flash API with updated context...")?;
-
-                        let logic_plan = call_gemini_flash(&enhanced_prompt, api_key).await?;
-
-                        emit_log(
-                            &app_handle,
-                            "GEMINI",
-                            &format!("Logic plan received ({} chars)", logic_plan.len()),
-                        )?;
-
-                        // Log execution to SQLite
-                        if let Err(e) = db::save_history(prompt, &logic_plan, "COMPLETED") {
-                            eprintln!("[orchestrator] Failed to log to SQLite: {}", e);
-                        }
-
-                        // ── Phase 3: Dispatch to VS Code ──────────────────
-                        emit_log(&app_handle, "DISPATCH", "Sending combined payload to VS Code bridge...")?;
-
-                        let timestamp = SystemTime::now()
-                            .duration_since(UNIX_EPOCH)
-                            .unwrap_or_default()
-                            .as_secs();
-
-                        let payload = OrchestratorPayload {
-                            goal: prompt.to_string(),
-                            html_layout,
-                            logic_plan,
-                            timestamp,
-                            patch_format: true,
-                            multi_agent_config: None,
-                        };
-
-                        let combined = serde_json::to_string(&payload)
-                            .map_err(|e| format!("Payload serialization error: {}", e))?;
-
-                        let ws_message = json!({
-                            "command": "execute_plan",
-                            "plan": combined,
-                        })
-                        .to_string();
-
-                        let response = websocket::send_and_receive("ws://127.0.0.1:5813", &ws_message)
-                            .await
-                            .map_err(|e| format!("WebSocket dispatch failed: {}", e))?;
-
-                        emit_log(&app_handle, "DISPATCH", "VS Code bridge responded successfully")?;
-
-                        // ── Phase 4: Build verification ──────────────────
-                        emit_log(&app_handle, "BUILD_VERIFY", "Running build verification on generated files...")?;
-
-                        // Extract file paths from response and verify
-                        let response_value: serde_json::Value = serde_json::from_str(&response).unwrap_or_default();
-                        if let Some(plan_path) = response_value["planPath"].as_str() {
-                            let build_result = build_verifier::verify_vue_component(plan_path)?;
-                            if !build_result.success {
-                                emit_log(
-                                    &app_handle,
-                                    "BUILD_VERIFY",
-                                    &format!("Build errors found ({}). Starting auto-fix loop...", build_result.errors.len()),
-                                )?;
-
-                                // Attempt auto-fix
-                                if let Ok(conn) = db_state.conn.lock() {
-                                    match std::fs::read_to_string(plan_path) {
-                                        Ok(content) => {
-                                            match build_verifier::fix_vue_with_retry(
-                                                &conn, plan_path, &content, api_key, 3,
-                                            ).await {
-                                                Ok(_) => {
-                                                    emit_log(&app_handle, "BUILD_VERIFY", "Build fixed successfully after retry loop.")?;
-                                                }
-                                                Err(e) => {
-                                                    emit_log(
-                                                        &app_handle,
-                                                        "BUILD_VERIFY",
-                                                        &format!("Failed to fix build after 3 retries: {}. Human intervention required.", e),
-                                                    )?;
-                                                }
-                                            }
-                                        }
-                                        Err(e) => {
-                                            emit_log(&app_handle, "BUILD_VERIFY", &format!("Could not read file for fixing: {}", e))?;
-                                        }
-                                    }
-                                }
-                            } else {
-                                emit_log(&app_handle, "BUILD_VERIFY", "Build verification passed!")?;
-                            }
-                        }
-
-                        return Ok(response);
+                        ))
                     }
                 }
                 Err(e) => {
                     eprintln!("[orchestrator] Pre-flight check failed: {}", e);
+                    None
                 }
             }
+        })
+    };
+
+    if let Some(enhanced_prompt) = preflight_enhanced_prompt {
+        emit_log(
+            &app_handle,
+            "PRE_FLIGHT",
+            "Context updated. Proceeding with enhanced prompt.",
+        )?;
+
+        // ── Phase 1: Stitch UI generation ──────────────────
+        emit_log(
+            &app_handle,
+            "STITCH_CLI",
+            "Generating Liquid Glass UI layout...",
+        )?;
+
+        let html_layout = stitch::generate_ui_with_stitch(prompt).await?;
+
+        emit_log(
+            &app_handle,
+            "STITCH_CLI",
+            &format!("UI layout generated ({} bytes)", html_layout.len()),
+        )?;
+
+        // ── Phase 2: Gemini logic plan (with enhanced context) ──
+        emit_log(
+            &app_handle,
+            "GEMINI",
+            "Calling Gemini Flash API with updated context...",
+        )?;
+
+        let logic_plan = call_gemini_flash(&enhanced_prompt, api_key).await?;
+
+        emit_log(
+            &app_handle,
+            "GEMINI",
+            &format!("Logic plan received ({} chars)", logic_plan.len()),
+        )?;
+
+        // Log execution to SQLite
+        if let Err(e) = db::save_history(prompt, &logic_plan, "COMPLETED") {
+            eprintln!("[orchestrator] Failed to log to SQLite: {}", e);
         }
+
+        // ── Phase 3: Dispatch to VS Code ──────────────────
+        emit_log(
+            &app_handle,
+            "DISPATCH",
+            "Sending combined payload to VS Code bridge...",
+        )?;
+
+        let timestamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs();
+
+        let payload = OrchestratorPayload {
+            goal: prompt.to_string(),
+            html_layout,
+            logic_plan,
+            timestamp,
+            patch_format: true,
+            multi_agent_config: None,
+        };
+
+        let combined = serde_json::to_string(&payload)
+            .map_err(|e| format!("Payload serialization error: {}", e))?;
+
+        let ws_message = json!({
+            "command": "execute_plan",
+            "plan": combined,
+        })
+        .to_string();
+
+        let response = websocket::send_and_receive("ws://127.0.0.1:5813", &ws_message)
+            .await
+            .map_err(|e| format!("WebSocket dispatch failed: {}", e))?;
+
+        emit_log(
+            &app_handle,
+            "DISPATCH",
+            "VS Code bridge responded successfully",
+        )?;
+
+        // ── Phase 4: Build verification (lock scoped and dropped before .await) ──
+        emit_log(
+            &app_handle,
+            "BUILD_VERIFY",
+            "Running build verification on generated files...",
+        )?;
+
+        let response_value: serde_json::Value = serde_json::from_str(&response).unwrap_or_default();
+        if let Some(plan_path) = response_value["planPath"].as_str() {
+            let build_result = build_verifier::verify_vue_component(plan_path)?;
+            if !build_result.success {
+                emit_log(
+                    &app_handle,
+                    "BUILD_VERIFY",
+                    &format!(
+                        "Build errors found ({}). Starting auto-fix loop...",
+                        build_result.errors.len()
+                    ),
+                )?;
+
+                // Use fix_vue_with_retry which opens its own DB connection
+                let plan_path_owned = plan_path.to_string();
+                let api_key_owned = api_key.to_string();
+                let content = std::fs::read_to_string(&plan_path_owned).unwrap_or_default();
+                match build_verifier::fix_vue_with_retry(
+                    &plan_path_owned,
+                    &content,
+                    &api_key_owned,
+                    3,
+                )
+                .await
+                {
+                    Ok(_) => {
+                        emit_log(
+                            &app_handle,
+                            "BUILD_VERIFY",
+                            "Build fixed successfully after retry loop.",
+                        )?;
+                    }
+                    Err(e) => {
+                        emit_log(
+                            &app_handle,
+                            "BUILD_VERIFY",
+                            &format!("Failed to fix build after 3 retries: {}. Human intervention required.", e),
+                        )?;
+                    }
+                }
+            } else {
+                emit_log(&app_handle, "BUILD_VERIFY", "Build verification passed!")?;
+            }
+        }
+
+        return Ok(response);
     }
 
     // ── Normal pipeline execution (no hash changes) ────────────────
-    emit_log(&app_handle, "STITCH_CLI", "Generating Liquid Glass UI layout...")?;
+    emit_log(
+        &app_handle,
+        "STITCH_CLI",
+        "Generating Liquid Glass UI layout...",
+    )?;
 
     let html_layout = stitch::generate_ui_with_stitch(prompt).await?;
 
@@ -189,7 +220,11 @@ pub async fn run_pipeline(
     )?;
 
     // ── Phase 2: Gemini logic plan ─────────────────────────────────
-    emit_log(&app_handle, "GEMINI", "Calling Gemini Flash API to draft logic plan...")?;
+    emit_log(
+        &app_handle,
+        "GEMINI",
+        "Calling Gemini Flash API to draft logic plan...",
+    )?;
 
     let logic_plan = call_gemini_flash(prompt, api_key).await?;
 
@@ -205,7 +240,11 @@ pub async fn run_pipeline(
     }
 
     // ── Phase 3: Dispatch to VS Code via WebSocket ─────────────────
-    emit_log(&app_handle, "DISPATCH", "Sending combined payload to VS Code bridge...")?;
+    emit_log(
+        &app_handle,
+        "DISPATCH",
+        "Sending combined payload to VS Code bridge...",
+    )?;
 
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -234,7 +273,11 @@ pub async fn run_pipeline(
         .await
         .map_err(|e| format!("WebSocket dispatch failed: {}", e))?;
 
-    emit_log(&app_handle, "DISPATCH", "VS Code bridge responded successfully")?;
+    emit_log(
+        &app_handle,
+        "DISPATCH",
+        "VS Code bridge responded successfully",
+    )?;
 
     Ok(response)
 }
@@ -459,4 +502,3 @@ async fn call_gemini_flash(prompt: &str, api_key: &str) -> Result<String, String
 
     Ok(plan_text)
 }
-

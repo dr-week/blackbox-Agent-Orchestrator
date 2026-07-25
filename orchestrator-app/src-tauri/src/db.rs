@@ -1,4 +1,4 @@
-use rusqlite::{Connection, Result, params};
+use rusqlite::{params, Connection, Result};
 use serde::{Deserialize, Serialize};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -166,9 +166,8 @@ pub fn save_history(goal: &str, plan: &str, status: &str) -> Result<()> {
 
 /// Get the stored snapshot for a file path. Returns (md5_hash, ast_summary) if exists.
 pub fn get_file_snapshot(conn: &Connection, file_path: &str) -> Result<Option<(String, String)>> {
-    let mut stmt = conn.prepare(
-        "SELECT md5_hash, ast_summary FROM file_snapshots WHERE file_path = ?1"
-    )?;
+    let mut stmt =
+        conn.prepare("SELECT md5_hash, ast_summary FROM file_snapshots WHERE file_path = ?1")?;
     let mut rows = stmt.query(params![file_path])?;
     match rows.next()? {
         Some(row) => {
@@ -237,9 +236,7 @@ pub fn save_api_key(conn: &Connection, key_name: &str, key_value: &str) -> Resul
 
 /// Retrieve an API key by name. Returns `None` if not found.
 pub fn get_api_key(conn: &Connection, key_name: &str) -> Result<Option<String>> {
-    let mut stmt = conn.prepare(
-        "SELECT key_value FROM api_keys WHERE key_name = ?1"
-    )?;
+    let mut stmt = conn.prepare("SELECT key_value FROM api_keys WHERE key_name = ?1")?;
     let mut rows = stmt.query(params![key_name])?;
     match rows.next()? {
         Some(row) => {
@@ -288,7 +285,7 @@ pub fn register_agent(conn: &Connection, agent: &Agent) -> Result<()> {
 /// Get an agent by ID.
 pub fn get_agent(conn: &Connection, agent_id: &str) -> Result<Option<Agent>> {
     let mut stmt = conn.prepare(
-        "SELECT id, display_name, role, model, status, created_at FROM agents WHERE id = ?1"
+        "SELECT id, display_name, role, model, status, created_at FROM agents WHERE id = ?1",
     )?;
     let mut rows = stmt.query(params![agent_id])?;
     match rows.next()? {
@@ -357,7 +354,11 @@ pub fn create_session(conn: &Connection, session: &AgentSession) -> Result<()> {
 }
 
 /// Get the active session for an agent in a given workspace.
-pub fn get_active_session(conn: &Connection, agent_id: &str, workspace_path: &str) -> Result<Option<AgentSession>> {
+pub fn get_active_session(
+    conn: &Connection,
+    agent_id: &str,
+    workspace_path: &str,
+) -> Result<Option<AgentSession>> {
     let mut stmt = conn.prepare(
         "SELECT id, agent_id, workspace_path, branch_name, started_at, heartbeat_at, expires_at, status
          FROM agent_sessions
@@ -459,7 +460,11 @@ pub fn get_task(conn: &Connection, task_id: &str) -> Result<Option<Task>> {
 }
 
 /// Get tasks by status for a specific agent.
-pub fn get_tasks_by_agent_and_status(conn: &Connection, agent_id: &str, status: &str) -> Result<Vec<Task>> {
+pub fn get_tasks_by_agent_and_status(
+    conn: &Connection,
+    agent_id: &str,
+    status: &str,
+) -> Result<Vec<Task>> {
     let mut stmt = conn.prepare(
         "SELECT id, title, goal, assigned_agent_id, status, complexity, risk, ambiguity, blast_radius, routing_score, estimated_files, cross_package, database_change, protocol_change, security_sensitive, protected_file_affected, priority, created_at, updated_at
          FROM tasks WHERE assigned_agent_id = ?1 AND status = ?2

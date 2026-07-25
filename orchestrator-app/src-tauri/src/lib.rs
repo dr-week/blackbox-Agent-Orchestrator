@@ -12,8 +12,8 @@ mod stitch_mcp;
 mod websocket;
 
 use serde_json::json;
-use tauri::{AppHandle, Emitter, Manager};
 use std::sync::Mutex;
+use tauri::AppHandle;
 
 /// State shared across commands
 struct AppState {
@@ -120,7 +120,10 @@ async fn check_bridge_status() -> Result<String, String> {
 /// Frontend can call this before dispatching a plan to ensure context is fresh.
 #[tauri::command]
 async fn check_file_hashes(state: tauri::State<'_, DbState>) -> Result<String, String> {
-    let conn = state.conn.lock().map_err(|e| format!("DB lock error: {}", e))?;
+    let conn = state
+        .conn
+        .lock()
+        .map_err(|e| format!("DB lock error: {}", e))?;
 
     // Use the current directory as workspace root (or a configured path)
     let workspace_root = std::env::current_dir()
@@ -130,10 +133,8 @@ async fn check_file_hashes(state: tauri::State<'_, DbState>) -> Result<String, S
 
     let changed_files = file_tracker::check_all_file_hashes(&conn, &workspace_root)?;
 
-    let changed: Vec<&file_tracker::FileHashCheckResult> = changed_files
-        .iter()
-        .filter(|r| r.changed)
-        .collect();
+    let changed: Vec<&file_tracker::FileHashCheckResult> =
+        changed_files.iter().filter(|r| r.changed).collect();
 
     if changed.is_empty() {
         return Ok(json!({ "changed": false, "message": "All tracked files are up to date.", "files": [] }).to_string());
@@ -151,7 +152,10 @@ async fn check_file_hashes(state: tauri::State<'_, DbState>) -> Result<String, S
 
         // Update the snapshot to new hash
         if let Err(e) = file_tracker::update_snapshot(&conn, &file.file_path) {
-            eprintln!("[file_tracker] Failed to update snapshot for {}: {}", file.file_path, e);
+            eprintln!(
+                "[file_tracker] Failed to update snapshot for {}: {}",
+                file.file_path, e
+            );
         }
     }
 
@@ -159,13 +163,17 @@ async fn check_file_hashes(state: tauri::State<'_, DbState>) -> Result<String, S
         "changed": true,
         "message": format!("{} file(s) changed. Context updates prepared.", changed.len()),
         "files": context_updates
-    }).to_string())
+    })
+    .to_string())
 }
 
 /// Manually track a specific file (add it to the file_snapshots table).
 #[tauri::command]
 async fn track_file(state: tauri::State<'_, DbState>, file_path: String) -> Result<String, String> {
-    let conn = state.conn.lock().map_err(|e| format!("DB lock error: {}", e))?;
+    let conn = state
+        .conn
+        .lock()
+        .map_err(|e| format!("DB lock error: {}", e))?;
 
     let hash = file_tracker::compute_file_hash(&file_path)?;
     let summary = file_tracker::compute_ast_summary(&file_path)?;
@@ -178,7 +186,8 @@ async fn track_file(state: tauri::State<'_, DbState>, file_path: String) -> Resu
         "file": file_path,
         "hash": hash,
         "ast_summary": summary
-    }).to_string())
+    })
+    .to_string())
 }
 
 // ── Phase 1B: Build Verification ──────────────────────────────────
@@ -192,43 +201,33 @@ async fn verify_build(file_path: String) -> Result<String, String> {
         "success": result.success,
         "errors": result.errors,
         "raw_output": result.raw_output
-    }).to_string())
+    })
+    .to_string())
 }
 
 /// Attempt to fix build errors by re-triggering Blackbox with FIX_ERRORS prompt.
 #[tauri::command]
-async fn fix_with_blackbox(
-    state: tauri::State<'_, DbState>,
-    file_path: String,
-    api_key: String,
-) -> Result<String, String> {
-    let conn = state.conn.lock().map_err(|e| format!("DB lock error: {}", e))?;
+async fn fix_with_blackbox(file_path: String, api_key: String) -> Result<String, String> {
+    let original_content =
+        std::fs::read_to_string(&file_path).map_err(|e| format!("Failed to read file: {}", e))?;
 
-    let original_content = std::fs::read_to_string(&file_path)
-        .map_err(|e| format!("Failed to read file: {}", e))?;
-
-    match build_verifier::fix_vue_with_retry(&conn, &file_path, &original_content, &api_key, 3).await {
+    match build_verifier::fix_vue_with_retry(&file_path, &original_content, &api_key, 3).await {
         Ok(fixed_content) => {
             // Write the fixed content back
             std::fs::write(&file_path, &fixed_content)
                 .map_err(|e| format!("Failed to write fixed file: {}", e))?;
 
-            // Update snapshot
-            if let Err(e) = file_tracker::update_snapshot(&conn, &file_path) {
-                eprintln!("[file_tracker] Failed to update snapshot after fix: {}", e);
-            }
-
             Ok(json!({
                 "status": "fixed",
                 "message": "Build errors resolved after retry loop."
-            }).to_string())
+            })
+            .to_string())
         }
-        Err(e) => {
-            Ok(json!({
-                "status": "failed",
-                "message": format!("Failed to fix after retries: {}", e)
-            }).to_string())
-        }
+        Err(e) => Ok(json!({
+            "status": "failed",
+            "message": format!("Failed to fix after retries: {}", e)
+        })
+        .to_string()),
     }
 }
 
@@ -260,15 +259,10 @@ async fn orchestrate_multi_agent(
     models_json: String, // JSON array of model names
     chairman_model: String,
 ) -> Result<String, String> {
-    let models: Vec<String> = serde_json::from_str(&models_json)
-        .map_err(|e| format!("Invalid models JSON: {}", e))?;
+    let models: Vec<String> =
+        serde_json::from_str(&models_json).map_err(|e| format!("Invalid models JSON: {}", e))?;
 
-    let result = orchestrator::run_multi_agent(
-        &prompt,
-        &api_key,
-        &models,
-        &chairman_model,
-    ).await?;
+    let result = orchestrator::run_multi_agent(&prompt, &api_key, &models, &chairman_model).await?;
 
     Ok(result)
 }

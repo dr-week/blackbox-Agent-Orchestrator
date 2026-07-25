@@ -14,7 +14,7 @@ pub async fn call_stitch_mcp(api_key: &str, prompt: &str) -> Result<String, Stri
     headers.insert(ACCEPT, HeaderValue::from_static("application/json"));
 
     // Include the DESIGN.md system context to enforce the Liquid Glass design system
-    let design_system = include_str!("../../.stitch/DESIGN.md");
+    let design_system = include_str!("../../../.stitch/DESIGN.md");
 
     let payload = json!({
         "jsonrpc": "2.0",
@@ -52,20 +52,13 @@ pub async fn call_stitch_mcp(api_key: &str, prompt: &str) -> Result<String, Stri
         ));
     }
 
-    println!(
-        "[stitch_mcp] MCP response received ({} bytes)",
-        body.len()
-    );
+    println!("[stitch_mcp] MCP response received ({} bytes)", body.len());
 
     Ok(body)
 }
 
 /// Tauri command wrapper for `call_stitch_mcp`.
 #[tauri::command]
-pub async fn generate_ui_via_mcp(
-    api_key: String,
-    prompt: String,
-) -> Result<String, String> {
+pub async fn generate_ui_via_mcp(api_key: String, prompt: String) -> Result<String, String> {
     call_stitch_mcp(&api_key, &prompt).await
 }
-

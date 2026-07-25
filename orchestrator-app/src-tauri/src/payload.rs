@@ -66,4 +66,3 @@ pub struct PatchHunk {
     pub changes: Vec<String>,
     pub context_after: Vec<String>,
 }
-
