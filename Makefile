@@ -124,3 +124,32 @@ env: ## Create .env from .env.example (won't overwrite existing)
 env-force: ## Overwrite .env with .env.example
 	cp .env.example .env
 	echo "✅ .env overwritten from .env.example"
+
+# ==========================================================
+# AI SANDWICH CONFLICT WORKFLOW
+# ==========================================================
+
+DEFAULT_BRANCH ?= master
+
+.PHONY: conflict-report conflict-validate conflict-status conflict-abort
+
+conflict-report: ## Generate a structured conflict report for AI analysis
+	powershell.exe -NoProfile -ExecutionPolicy Bypass \
+		-File scripts/conflict-report.ps1 \
+		-BaseBranch "$(DEFAULT_BRANCH)"
+
+conflict-validate: ## Run deterministic validation after conflict resolution
+	powershell.exe -NoProfile -ExecutionPolicy Bypass \
+		-File scripts/validate-resolution.ps1
+
+conflict-status: ## Show current Git conflict state
+	git status
+	git diff --name-only --diff-filter=U
+
+conflict-abort: ## Abort any active merge, rebase, or cherry-pick
+	@powershell.exe -NoProfile -ExecutionPolicy Bypass -Command \
+		"if (Test-Path '.git\rebase-merge') { git rebase --abort } \
+		elseif (Test-Path '.git\rebase-apply') { git rebase --abort } \
+		elseif (Test-Path '.git\MERGE_HEAD') { git merge --abort } \
+		elseif (Test-Path '.git\CHERRY_PICK_HEAD') { git cherry-pick --abort } \
+		else { Write-Host 'No active merge, rebase, or cherry-pick found.' }"

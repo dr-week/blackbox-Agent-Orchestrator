@@ -3,6 +3,7 @@
 For all repository coding tasks, load and follow:
 
 - `.blackbox/skills/ai-sandwich/SKILL.md`
+- `.blackbox/skills/windows-tauri-engineering/SKILL.md`
 - `.blackbox/rules/AI_SANDWICH_RULES.md`
 - `.blackbox/rules/EXECUTION_RULES.md`
 - `.blackbox/rules/GIT_SAFETY_RULES.md`

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "provider": "ollama",
+  "baseUrl": "http://host.docker.internal:11434/v1",
+  "model": "qwen3-coder",
+  "temperature": 0,
+  "enabled": false,
+  "autoApply": false,
+  "allowCommit": false,
+  "allowPush": false,
+  "allowForcePush": false,
+  "allowResetHard": false,
+  "allowSecretAccess": false,
+  "outputMode": "unified-diff",
+  "maxFiles": 8,
+  "maxFileBytes": 100000,
+  "reportDirectory": ".conflict-reports"
+}
+
